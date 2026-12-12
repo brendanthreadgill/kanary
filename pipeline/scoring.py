@@ -118,3 +118,40 @@ def score_signal(raw: pd.DataFrame | None, sig: dict, scoring: dict,
 def mean_or_none(values):
     vals = [v for v in values if v is not None]
     return round(sum(vals) / len(vals), 2) if vals else None
+
+
+def weighted_mean(pairs):
+    """Mean of (value, weight) pairs, ignoring missing values."""
+    pairs = [(v, w) for v, w in pairs if v is not None and w]
+    total = sum(w for _, w in pairs)
+    return round(sum(v * w for v, w in pairs) / total, 2) if total else None
+
+
+def effective_weight(sig: dict, scored: dict, scoring: dict) -> float:
+    """The signal's configured weight, reduced while its baseline is provisional."""
+    w = float(sig.get("weight", 1.0))
+    if scored.get("baseline") and scored["baseline"].get("provisional"):
+        w *= scoring.get("provisional_weight_factor", 0.5)
+    return round(w, 3)
+
+
+def chain_status(stages: list[dict], scoring: dict) -> dict:
+    """How far the chain has lit up. Walk the stages in order, skipping ones
+    with no data; count stages at Watch or above until the first calm one."""
+    lit_through = 0
+    for i, st in enumerate(stages, start=1):
+        if st["status"] == "no_data":
+            continue
+        if st["status"] in ("watch", "alert"):
+            lit_through = i
+        else:
+            break
+    alerts = sum(1 for st in stages if st["status"] == "alert")
+    if lit_through >= scoring.get("chain_alert_through", len(stages)) \
+            or alerts >= scoring.get("alert_if_stages_at_alert", 2):
+        status = "alert"
+    elif lit_through >= scoring.get("chain_watch_through", 3):
+        status = "watch"
+    else:
+        status = "calm"
+    return {"status": status, "lit_through": lit_through, "alerts": alerts}

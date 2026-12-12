@@ -42,14 +42,21 @@
   $("#t-cell").textContent = CELL;
   $("#t-watch").textContent = $("#t-watch2").textContent = data.thresholds.watch_at;
   $("#t-alert").textContent = data.thresholds.alert_at;
+  $("#t-cw").textContent = data.thresholds.chain_watch_through;
+  $("#t-ca").textContent = data.thresholds.chain_alert_through;
+  $("#t-aa").textContent = data.thresholds.alert_if_stages_at_alert;
   $("#generated").textContent = `Last updated ${new Date(data.generated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.`;
 
   // Overall readout
   const o = data.overall;
+  const chainLine = o.lit_through
+    ? `Lit through stage ${o.lit_through} of ${o.stages_total}.`
+    : `Stage 1 is calm, so the chain hasn't started.`;
+  const alertLine = o.alerts ? ` ${o.alerts} ${o.alerts === 1 ? "stage" : "stages"} at alert.` : "";
   $("#overall").innerHTML = `
     <div class="num">${fmtZ(o.stress)}</div>
-    <div class="side">${sig(o.status)}</div>
-    <div class="cap">Overall stress. ${o.stages_flashing} of ${o.stages_total} stages at watch or above.</div>`;
+    <div class="side">${sig(o.status)}<span class="unw">unweighted ${fmtZ(o.stress_unweighted)}</span></div>
+    <div class="cap">${chainLine}${alertLine} The number is weighted stress across all signals.</div>`;
 
   // The stack
   $("#stack").innerHTML = data.stages.map((s, i) => `
@@ -103,6 +110,8 @@
       <table><thead><tr><th>Date</th><th>Value</th><th>Stress</th></tr></thead><tbody>${rows}</tbody></table></details>` : "";
 
     const base = s.baseline ? `Normal: ${s.baseline.start.slice(0, 4)}–${s.baseline.end.slice(0, 4)}${s.baseline.provisional ? " (provisional)" : ""}` : "";
+    const halved = s.effective_weight < s.weight;
+    const weight = `<p class="weight"><span class="w">Weight ${s.weight.toFixed(1)}${halved ? `, counting ${s.effective_weight.toFixed(2)} while its normal period is provisional` : ""}.</span> ${esc(s.weight_reason)}</p>`;
     const status = L ? L.status : "no_data";
 
     return `<article class="card${status === "alert" ? " is-alert" : ""}">
@@ -112,6 +121,7 @@
       ${chart}
       ${flags.length ? `<div class="flags">${flags.join("")}</div>` : ""}
       <p class="why">${esc(s.why)}</p>
+      ${weight}
       ${table}
       <div class="foot"><a href="${esc(s.source_url)}" target="_blank" rel="noopener">${esc(s.source_name)}</a><span>${base}</span></div>
     </article>`;

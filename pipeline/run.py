@@ -21,7 +21,8 @@ import pandas as pd
 from pipeline import fetchers  # noqa: F401  (imports register every fetcher)
 from pipeline.core import (DATA_DIR, DOCS_DATA, FETCHERS, AwaitingData, clean_series,
                            load_config, load_series, log, save_series)
-from pipeline.scoring import mean_or_none, score_signal, status_for
+from pipeline.scoring import (chain_status, effective_weight, mean_or_none, score_signal,
+                              status_for, weighted_mean)
 
 STATUS_FILE = DATA_DIR / "fetch_status.json"
 
@@ -86,26 +87,37 @@ def build_dashboard(cfg: dict, status: dict) -> dict:
             "fetch_error": None if st.get("ok", True) else st.get("error"),
             "awaiting": st.get("awaiting"),
             "last_success": st.get("last_success"),
+            "weight": float(sig.get("weight", 1.0)),
+            "effective_weight": effective_weight(sig, scored, scoring),
+            "weight_reason": sig.get("weight_reason", ""),
             **scored,
         })
 
     stages_out = []
     for stage in cfg["stages"]:
         members = [s for s in signals_out if s["stage"] == stage["id"]]
-        stress = mean_or_none([s["latest"]["stress"] for s in members if s["latest"]])
+        stress = weighted_mean([(s["latest"]["stress"], s["effective_weight"])
+                                for s in members if s["latest"]])
         stages_out.append({
             **stage, "signals": [s["id"] for s in members], "stress": stress,
             "status": status_for(stress, scoring["watch_at"], scoring["alert_at"]),
             "scored": sum(1 for s in members if s["latest"] and s["latest"]["stress"] is not None),
         })
 
-    overall = mean_or_none([s["stress"] for s in stages_out])
+    scored_sigs = [s for s in signals_out if s["latest"] and s["latest"]["stress"] is not None]
+    chain = chain_status(stages_out, scoring)
     return {
         "generated_at": now_iso(),
-        "thresholds": {"watch_at": scoring["watch_at"], "alert_at": scoring["alert_at"]},
+        "thresholds": {"watch_at": scoring["watch_at"], "alert_at": scoring["alert_at"],
+                       "chain_watch_through": scoring.get("chain_watch_through", 3),
+                       "chain_alert_through": scoring.get("chain_alert_through", 5),
+                       "alert_if_stages_at_alert": scoring.get("alert_if_stages_at_alert", 2)},
         "overall": {
-            "stress": overall,
-            "status": status_for(overall, scoring["watch_at"], scoring["alert_at"]),
+            "stress": weighted_mean([(s["latest"]["stress"], s["effective_weight"]) for s in scored_sigs]),
+            "stress_unweighted": mean_or_none([s["latest"]["stress"] for s in scored_sigs]),
+            "status": chain["status"],
+            "lit_through": chain["lit_through"],
+            "alerts": chain["alerts"],
             "stages_flashing": sum(1 for s in stages_out if s["status"] in ("watch", "alert")),
             "stages_total": len(stages_out),
         },
@@ -133,8 +145,9 @@ def main():
     DOCS_DATA.mkdir(parents=True, exist_ok=True)
     (DOCS_DATA / "dashboard.json").write_text(json.dumps(dash, separators=(",", ":")))
     o = dash["overall"]
-    log.info("Dashboard written. Overall stress %s (%s), %d of %d stages flashing",
-             o["stress"], o["status"], o["stages_flashing"], o["stages_total"])
+    log.info("Dashboard written. %s: lit through stage %d of %d, weighted stress %s "
+             "(unweighted %s)", o["status"], o["lit_through"], o["stages_total"],
+             o["stress"], o["stress_unweighted"])
 
 
 if __name__ == "__main__":

@@ -73,6 +73,28 @@ def _download(client, samples: list[str]) -> pd.DataFrame:
     return _aggregate(micro)
 
 
+def list_basic_monthly(client, start_year: int) -> list[str]:
+    """All basic monthly CPS sample ids from start_year on. The API returns
+    the sample list in pages; ipumspy's helper reads only the first, so page
+    through it here."""
+    url = f"{client.base_url}/metadata/samples"
+    names, page = [], 1
+    while page <= 50:                  # safety cap
+        payload = client.get(url, params={"collection": "cps", "pageSize": 500,
+                                          "pageNumber": page,
+                                          "version": client.api_version}).json()
+        data = payload.get("data") or []
+        names += [item["name"] for item in data]
+        has_next = (payload.get("links") or {}).get("nextPage")
+        if not data or (not has_next and len(data) < 500):
+            break
+        page += 1
+    found = sorted(n for n in set(names)
+                   if (m := BASIC_MONTHLY.match(n)) and int(m.group(1)) >= start_year)
+    log.info("IPUMS lists %d basic monthly CPS samples since %d", len(found), start_year)
+    return found
+
+
 def update_cache(start_year: int) -> pd.DataFrame:
     cache = load_cache()
     key = os.environ.get("IPUMS_API_KEY")
@@ -86,12 +108,8 @@ def update_cache(start_year: int) -> pd.DataFrame:
     client = IpumsApiClient(key)
 
     have = set(pd.to_datetime(cache["date"]).dt.strftime("%Y-%m")) if len(cache) else set()
-    wanted = []
-    for sid in client.get_all_sample_info("cps"):
-        m = BASIC_MONTHLY.match(sid)
-        if m and int(m.group(1)) >= start_year and f"{m.group(1)}-{m.group(2)}" not in have:
-            wanted.append(sid)
-    wanted.sort()
+    wanted = [sid for sid in list_basic_monthly(client, start_year)
+              if f"{sid[3:7]}-{sid[8:10]}" not in have]
     if not wanted:
         log.info("CPS cache is up to date")
         return cache

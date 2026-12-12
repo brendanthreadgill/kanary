@@ -89,6 +89,16 @@ config/signals.yaml ──► pipeline/fetchers/*.py ──► data/signals/<id>
   produces a **stress** score: standard deviations from normal, signed so that
   positive always means "moving the way the thesis predicts". 1 = Watch, 2 = Alert.
   Stage scores average their signals; the overall score averages the stages.
+- **Weights.** Each signal has a `weight` in `config/signals.yaml` (1.0 clean,
+  0.6 partly contaminated, 0.3 noisy or generic) with a `weight_reason`. They
+  were set from how each signal is built, not from its readings; change them
+  only on that basis, and decide before looking at new data. A signal counts
+  at half weight while its baseline is provisional. Stage scores and the big
+  number are weighted averages; the unweighted average is shown beside it.
+- **Overall status follows the chain**: count stages at Watch or above from
+  stage 1, stopping at the first calm one (no-data stages are skipped). Watch
+  once it's lit through stage 3; Alert once it's lit through stage 5 or when
+  two stages are at Alert. All thresholds are under `scoring` in the config.
 - **Failures don't cascade.** If a source is down, its previous data is kept,
   the error is recorded in `data/fetch_status.json`, and the dashboard flags it.
 

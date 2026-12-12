@@ -38,10 +38,22 @@ scoring:
   watch_at: 1.0      # stress z-score at or above this = Watch
   alert_at: 2.0      # stress z-score at or above this = Alert
   min_baseline_points: 8
+  # Signal weights (set per signal below) reflect how each signal is BUILT,
+  # not what it currently reads: 1.0 clean, 0.6 partly contaminated,
+  # 0.3 noisy or generic. Decide changes before looking at new readings.
+  provisional_weight_factor: 0.5   # weight multiplier while a baseline is provisional
+  # Overall status follows how far the chain has lit up: count stages at
+  # Watch or above from stage 1, stopping at the first calm stage (stages
+  # with no data are skipped).
+  chain_watch_through: 3      # lit through this stage or beyond = Watch
+  chain_alert_through: 5      # lit through this stage = Alert
+  alert_if_stages_at_alert: 2 # ...or this many stages at Alert, anywhere
 
 signals:
   # 1 ------------------------------------------------------------------------
   - id: profit_payroll_divergence
+    weight: 0.6
+    weight_reason: "Right fingerprint, but pricing power and ordinary recoveries also widen it."
     name: Profit vs. white-collar payroll divergence
     stage: adoption
     fetcher: fred_divergence
@@ -63,6 +75,8 @@ signals:
 
   # 1b -----------------------------------------------------------------------
   - id: accenture_revenue_per_employee
+    weight: 0.6
+    weight_reason: "Direct fingerprint, but one company; acquisitions and currency move it."
     name: Accenture revenue per employee
     stage: adoption
     fetcher: sec_revenue_per_employee
@@ -85,6 +99,8 @@ signals:
 
   # 2 ------------------------------------------------------------------------
   - id: india_it_headcount
+    weight: 0.6
+    weight_reason: "Direct first-domino measure, but client budgets and currency drive it too; hand-entered."
     name: Indian IT services headcount (TCS, Infosys, Wipro, HCLTech)
     stage: first_dominoes
     fetcher: manual_csv
@@ -107,6 +123,8 @@ signals:
 
   # 3 ------------------------------------------------------------------------
   - id: philippines_bpo_exports
+    weight: 0.6
+    weight_reason: "Same logic as Indian IT; the category also includes some non-BPO work."
     name: Philippine BPO / IT-services exports
     stage: first_dominoes
     fetcher: manual_csv
@@ -126,6 +144,8 @@ signals:
 
   # 4 ------------------------------------------------------------------------
   - id: temp_help_employment
+    weight: 0.3
+    weight_reason: "Generic recession indicator; shares its data with the distance-below-peak view."
     name: US temporary help employment
     stage: first_dominoes
     fetcher: fred
@@ -143,6 +163,8 @@ signals:
 
   # 4b -----------------------------------------------------------------------
   - id: temp_help_drawdown
+    weight: 0.3
+    weight_reason: "Same series as temp help YoY, so the two together count 0.6."
     name: US temporary help employment, distance below peak
     stage: first_dominoes
     fetcher: fred
@@ -161,6 +183,8 @@ signals:
 
   # 5 ------------------------------------------------------------------------
   - id: exposed_postings_ratio
+    weight: 0.6
+    weight_reason: "Built to cancel the cycle, but immigration policy moves the in-person side, and the baseline is a judgment call."
     name: Job postings, AI-exposed vs. in-person occupations
     stage: hiring
     fetcher: indeed_basket_ratio
@@ -182,6 +206,8 @@ signals:
 
   # 6 ------------------------------------------------------------------------
   - id: pbs_hires_rate
+    weight: 0.6
+    weight_reason: "Right sector, but interest rates moved it a lot in 2022-23."
     name: Hires rate, professional and business services
     stage: hiring
     fetcher: fred
@@ -199,6 +225,8 @@ signals:
 
   # 6b -----------------------------------------------------------------------
   - id: recent_grad_unemployment_gap
+    weight: 1.0
+    weight_reason: "Compares one group with everyone, cancelling the cycle; isolates entry-level knowledge work."
     name: Young college graduates' unemployment vs. everyone's
     stage: hiring
     fetcher: fred_spread
@@ -222,6 +250,8 @@ signals:
 
   # 7 ------------------------------------------------------------------------
   - id: exposed_unemployment_duration
+    weight: 1.0
+    weight_reason: "The core test of the thesis, built as a comparison so ordinary cycles mostly cancel."
     name: Unemployment duration, mid-level white-collar vs. everyone else
     stage: non_recovery
     fetcher: cps_unemployment_duration
@@ -243,6 +273,8 @@ signals:
 
   # 8 ------------------------------------------------------------------------
   - id: withheld_income_tax
+    weight: 0.3
+    weight_reason: "Economy-wide, and tax-law changes move it."
     name: Federal income tax withheld from paychecks
     stage: household_strain
     fetcher: treasury_withheld
@@ -261,6 +293,8 @@ signals:
 
   # 9 ------------------------------------------------------------------------
   - id: mortgage_delinquency
+    weight: 0.3
+    weight_reason: "Generic, slow, and only a stand-in for prime borrowers defaulting first."
     name: Mortgage delinquency rate, commercial banks (prime-heavy)
     stage: household_strain
     fetcher: fred

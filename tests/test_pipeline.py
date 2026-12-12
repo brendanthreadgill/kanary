@@ -185,3 +185,24 @@ def test_every_manual_csv_parses_cleanly():
 def test_scrub_removes_emails():
     from pipeline.run import scrub
     assert "someone@example.com" not in scrub("user someone@example.com is not registered")
+
+
+def test_weighted_mean_and_provisional_halving():
+    from pipeline.scoring import effective_weight, weighted_mean
+    assert weighted_mean([(2.0, 1.0), (0.0, 0.3), (None, 1.0)]) == round(2.0 / 1.3, 2)
+    sig = {"weight": 0.6}
+    assert effective_weight(sig, {"baseline": {"provisional": True}}, SCORING | {"provisional_weight_factor": 0.5}) == 0.3
+    assert effective_weight(sig, {"baseline": {"provisional": False}}, SCORING) == 0.6
+
+
+def test_chain_status_rules():
+    from pipeline.scoring import chain_status
+    rules = {"chain_watch_through": 3, "chain_alert_through": 5, "alert_if_stages_at_alert": 2}
+    st = lambda *xs: [{"status": x} for x in xs]
+    assert chain_status(st("watch", "watch", "alert", "watch", "calm"), rules) == \
+        {"status": "watch", "lit_through": 4, "alerts": 1}
+    assert chain_status(st("calm", "alert", "alert", "calm", "calm"), rules)["status"] == "alert"   # two alerts
+    assert chain_status(st("watch", "no_data", "watch", "watch", "watch"), rules)["lit_through"] == 5  # gap skipped
+    assert chain_status(st("watch", "watch", "calm", "alert", "watch"), rules) == \
+        {"status": "calm", "lit_through": 2, "alerts": 1}
+    assert chain_status(st("calm", "watch", "watch", "watch", "watch"), rules)["lit_through"] == 0
