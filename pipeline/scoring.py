@@ -34,6 +34,10 @@ def transform(df: pd.DataFrame, kind: str) -> pd.DataFrame:
         return df
     if kind == "yoy_pct":
         return _yoy_pct(df)
+    if kind == "drawdown_pct":
+        # % below the highest value seen so far (0 at a new high). Keeps a
+        # long slide visible after year-over-year change has flattened out.
+        return df.assign(value=(df["value"] / df["value"].cummax() - 1) * 100)
     if kind == "yoy_pct_3m":
         rolled = df.assign(value=df["value"].rolling(3).sum()).dropna()
         return _yoy_pct(rolled)

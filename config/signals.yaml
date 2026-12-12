@@ -61,6 +61,28 @@ signals:
       are earning more per white-collar worker. Caveat: the gap also widens
       early in ordinary recoveries, so read it with the hiring signals.
 
+  # 1b -----------------------------------------------------------------------
+  - id: accenture_revenue_per_employee
+    name: Accenture revenue per employee
+    stage: adoption
+    fetcher: sec_revenue_per_employee
+    params:
+      cik: 1467373
+      concept: Revenues
+      headcount_file: accenture_headcount.csv
+    transform: yoy_pct
+    direction: higher_is_worse
+    frequency: quarterly
+    baseline: {start: 2015-01-01, end: 2019-12-31}
+    units: "% change in revenue per person, YoY"
+    source_name: SEC EDGAR filings (revenue) + Accenture releases (headcount, entered by hand)
+    source_url: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=1467373
+    why: >
+      Consulting sells human hours, so revenue per person barely moves in a
+      normal year. If it starts climbing fast, AI is doing work people used
+      to bill for: the automation fingerprint inside one of the industries
+      selling the automation. Add each quarter's headcount to the CSV.
+
   # 2 ------------------------------------------------------------------------
   - id: india_it_headcount
     name: Indian IT services headcount (TCS, Infosys, Wipro, HCLTech)
@@ -119,6 +141,24 @@ signals:
       Contract and temp roles are cut before permanent ones, so temp employment
       has historically turned down months ahead of overall payrolls.
 
+  # 4b -----------------------------------------------------------------------
+  - id: temp_help_drawdown
+    name: US temporary help employment, distance below peak
+    stage: first_dominoes
+    fetcher: fred
+    params: {series_id: TEMPHELPS}
+    transform: drawdown_pct
+    direction: lower_is_worse
+    frequency: monthly
+    baseline: {start: 1990-01-01, end: 2019-12-31}   # includes the 2001 and 2008 slides
+    units: "% below the highest level reached so far"
+    source_name: FRED (BLS)
+    source_url: https://fred.stlouisfed.org/series/TEMPHELPS
+    why: >
+      Year-over-year change stops registering once a long decline levels
+      off. This view keeps showing how far temp employment has fallen from
+      its peak until it actually recovers.
+
   # 5 ------------------------------------------------------------------------
   - id: exposed_postings_ratio
     name: Job postings, AI-exposed vs. in-person occupations
@@ -156,6 +196,29 @@ signals:
     why: >
       AI displacement should show up first as companies not replacing people
       who leave: a low-hire, low-fire market.
+
+  # 6b -----------------------------------------------------------------------
+  - id: recent_grad_unemployment_gap
+    name: Young college graduates' unemployment vs. everyone's
+    stage: hiring
+    fetcher: fred_spread
+    params:
+      a: CGBD2024      # unemployment rate, bachelor's degree, ages 20-24
+      b: UNRATENSA     # unemployment rate, all workers (same basis: not seasonally adjusted)
+      deseasonalize: true
+      smooth: 3
+    transform: none
+    direction: higher_is_worse
+    frequency: monthly
+    baseline: {start: 2010-01-01, end: 2019-12-31}
+    units: "pct. pts (young graduates minus all workers, seasonally adjusted)"
+    source_name: FRED (BLS Current Population Survey)
+    source_url: https://fred.stlouisfed.org/series/CGBD2024
+    why: >
+      Entry-level knowledge work is where AI hits first. A widening gap, with
+      new graduates doing worse while overall unemployment stays low, points
+      to something specific to that work rather than the ordinary business
+      cycle.
 
   # 7 ------------------------------------------------------------------------
   - id: exposed_unemployment_duration

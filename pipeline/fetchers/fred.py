@@ -68,3 +68,22 @@ def fetch_fred_divergence(params: dict, signal: dict) -> pd.DataFrame:
     ).dropna()
     out = (growth.iloc[:, 0] - growth.iloc[:, 1]).rename("value")
     return out.reset_index().rename(columns={"index": "date"})
+
+
+@fetcher("fred_spread")
+def fetch_fred_spread(params: dict, signal: dict) -> pd.DataFrame:
+    """Series `a` minus series `b` (e.g. young graduates' unemployment rate
+    minus everyone's). For monthly data that isn't seasonally adjusted, set
+    `deseasonalize: true` to remove each calendar month's average gap, so the
+    May-June graduation spike doesn't read as a signal. `smooth` averages
+    the result over that many months."""
+    a = get_fred_series(params["a"]).set_index("date")["value"]
+    b = get_fred_series(params["b"]).set_index("date")["value"]
+    gap = (a - b).dropna()
+    if params.get("deseasonalize"):
+        month_mean = gap.groupby(gap.index.month).transform("mean")
+        gap = gap - month_mean + gap.mean()
+    smooth = int(params.get("smooth", 1))
+    if smooth > 1:
+        gap = gap.rolling(smooth).mean().dropna()
+    return gap.rename("value").rename_axis("date").reset_index()

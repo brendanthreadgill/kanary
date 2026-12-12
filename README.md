@@ -12,11 +12,14 @@ stages can warn before the headlines do:
 | Stage | Signal | Source | Updates |
 |---|---|---|---|
 | 1 Adoption | Profit growth minus white-collar job growth | FRED | Quarterly |
+| 1 Adoption | Accenture revenue per employee | SEC EDGAR + hand-entered headcount | Quarterly |
 | 2 First dominoes | Indian IT headcount (TCS, Infosys, Wipro, HCLTech) | Hand-entered | Quarterly |
 | 2 First dominoes | Philippine BPO / IT-services exports | Hand-entered | Quarterly |
 | 2 First dominoes | US temporary help employment | FRED | Monthly |
+| 2 First dominoes | Temp help employment, distance below peak | FRED | Monthly |
 | 3 Hiring freeze | Postings: AI-exposed ÷ in-person occupations | Indeed Hiring Lab | Weekly |
 | 3 Hiring freeze | Hires rate, professional & business services | FRED (JOLTS) | Monthly |
+| 3 Hiring freeze | Young college graduates' unemployment minus everyone's | FRED (BLS) | Monthly |
 | 4 Non-recovery | Unemployment duration, exposed ÷ everyone else | IPUMS CPS | Monthly |
 | 5 Household strain | Federal income tax withheld (wage proxy) | US Treasury | Monthly |
 | 5 Household strain | Bank mortgage delinquency rate (prime-heavy) | FRED | Quarterly |
@@ -56,8 +59,9 @@ once for each:
 
 | Secret name | Where to get it | Used by |
 |---|---|---|
-| `FRED_API_KEY` | https://fredaccount.stlouisfed.org/apikeys (free account) | Signals 1, 4, 6, 9 |
-| `IPUMS_API_KEY` | Register at https://cps.ipums.org, then https://account.ipums.org/api_keys | Signal 7 |
+| `FRED_API_KEY` | https://fredaccount.stlouisfed.org/apikeys (free account) | All FRED signals |
+| `IPUMS_API_KEY` | Register at https://cps.ipums.org, then https://account.ipums.org/api_keys | Unemployment duration |
+| `SEC_USER_AGENT` | Not a key: just the text `Kanary your-email@example.com` with your real email. The SEC asks automated tools to identify themselves. | Accenture revenue per employee |
 
 The names must match exactly. Without the FRED key, the pipeline falls back
 to FRED's keyless download, which tends to time out from GitHub's servers.
@@ -159,6 +163,13 @@ quarter only counts once all four companies are entered, so a half-entered
 quarter doesn't look like a collapse. **Needs backfilling:** it currently has
 three quarters (Mar–Sep 2026). The YoY score needs a year of history, and the
 baseline wants 2015–2019. Until then the card says so.
+
+`data/manual/accenture_headcount.csv`: one row per quarter-end, from each
+Accenture earnings release ("approximately X people"). Revenue is fetched
+automatically from SEC filings; the score needs headcount for the same
+quarter a year earlier, so quarterly scoring starts once a full year of
+quarters is entered. Rows marked "secondary" were taken from a data site,
+not Accenture itself; worth checking against the 10-K when you have time.
 
 `data/manual/philippines_bpo_exports.csv`: empty. Quarterly BPO / computer
 services export receipts from the BSP balance-of-payments tables, in USD millions.

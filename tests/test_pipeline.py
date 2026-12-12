@@ -6,7 +6,7 @@ import pytest
 
 from pipeline import fetchers  # noqa: F401
 from pipeline.core import FETCHERS, load_config
-from pipeline.fetchers import fred, ipums_cps, treasury
+from pipeline.fetchers import fred, ipums_cps, sec_edgar, treasury
 from pipeline.scoring import score_signal, transform
 
 SCORING = {"watch_at": 1.0, "alert_at": 2.0, "min_baseline_points": 8}
@@ -22,7 +22,7 @@ class FakeResp:
 
 def test_config_valid_and_every_fetcher_registered():
     cfg = load_config()
-    assert len(cfg["signals"]) == 9
+    assert len(cfg["signals"]) == 12
     for sig in cfg["signals"]:
         assert sig["fetcher"] in FETCHERS, sig["id"]
 
@@ -129,3 +129,44 @@ def test_provisional_baseline_flag():
            "baseline": {"start": "2015-01-01", "end": "2019-12-31"}}
     out = score_signal(raw, sig, SCORING, pd.Timestamp("2024-11-01"))
     assert out["baseline"]["provisional"] is True
+
+
+def test_drawdown_transform():
+    df = pd.DataFrame({"date": pd.date_range("2020-01-01", periods=5, freq="MS"),
+                       "value": [100, 120, 90, 120, 60]})
+    out = transform(df, "drawdown_pct")["value"].round(6).tolist()
+    assert out == [0, 0, -25, 0, -50]
+
+
+def test_fred_spread_removes_seasonal_pattern(monkeypatch):
+    dates = pd.date_range("2015-01-01", periods=48, freq="MS")
+    young = [5 + (3 if d.month in (6, 7) else 0) for d in dates]   # graduation spike
+    allw = [4] * 48
+    csv = lambda vals: "date,v\n" + "\n".join(f"{d.date()},{v}" for d, v in zip(dates, vals))
+    monkeypatch.setattr(fred, "http_get", lambda url, params, **k: FakeResp(
+        csv(young) if params["id"] == "A" else csv(allw)))
+    out = fred.fetch_fred_spread({"a": "A", "b": "B", "deseasonalize": True}, {})
+    assert out["value"].round(6).nunique() == 1        # spike gone, flat gap remains
+
+
+def test_sec_quarters_ttm_and_per_employee(monkeypatch, tmp_path):
+    def entry(start, end, val, filed):
+        return {"start": start, "end": end, "val": val, "filed": filed}
+    usd = [
+        entry("2024-09-01", "2024-11-30", 10, "2024-12-20"),
+        entry("2024-12-01", "2025-02-28", 10, "2025-03-20"),
+        entry("2025-03-01", "2025-05-31", 10, "2025-06-20"),
+        entry("2024-09-01", "2025-08-31", 44, "2025-10-10"),   # FY only: Q4 = 44 - 30 = 14
+        entry("2025-09-01", "2025-11-30", 12, "2025-12-20"),
+        entry("2025-09-01", "2025-11-30", 11, "2026-12-20"),   # later restatement wins
+    ]
+    q = sec_edgar.quarterly_revenue({"units": {"USD": usd}})
+    assert q.loc["2025-08-31"] == 14 and q.loc["2025-11-30"] == 11
+    ttm = sec_edgar.trailing_twelve_months(q)
+    assert list(ttm.values) == [44, 45]
+
+    (tmp_path / "h.csv").write_text("date,headcount\n2025-08-31,2\n2025-11-30,3\n")
+    monkeypatch.setattr(sec_edgar, "MANUAL_DIR", tmp_path)
+    monkeypatch.setattr(sec_edgar, "_sec_get", lambda url: {"units": {"USD": usd}})
+    out = sec_edgar.fetch_revenue_per_employee({"cik": 1, "headcount_file": "h.csv"}, {})
+    assert out["value"].round(6).tolist() == [0.022, 0.015]   # $ thousands per person
