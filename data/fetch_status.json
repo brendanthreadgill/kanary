@@ -1,69 +1,90 @@
 {
   "india_it_headcount": {
-    "last_attempt": "2026-12-12T04:47:03Z",
+    "last_attempt": "2026-12-12T18:10:59Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-12T04:47:03Z",
+    "last_success": "2026-12-12T18:10:59Z",
     "rows": 3
   },
   "philippines_bpo_exports": {
-    "last_attempt": "2026-12-12T04:47:03Z",
+    "last_attempt": "2026-12-12T18:10:59Z",
     "ok": true,
     "error": null,
     "awaiting": "Add rows to data/manual/philippines_bpo_exports.csv"
   },
   "exposed_postings_ratio": {
-    "last_attempt": "2026-12-12T04:47:03Z",
+    "last_attempt": "2026-12-12T18:11:00Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-12T04:47:03Z",
+    "last_success": "2026-12-12T18:11:00Z",
     "rows": 357
   },
   "profit_payroll_divergence": {
-    "last_attempt": "2026-12-12T04:47:01Z",
+    "last_attempt": "2026-12-12T18:10:58Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-12T04:47:03Z",
+    "last_success": "2026-12-12T18:10:59Z",
     "rows": 315
   },
   "temp_help_employment": {
-    "last_attempt": "2026-12-12T04:47:03Z",
+    "last_attempt": "2026-12-12T18:10:59Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-12T04:47:03Z",
+    "last_success": "2026-12-12T18:11:00Z",
     "rows": 443
   },
   "pbs_hires_rate": {
-    "last_attempt": "2026-12-12T04:47:03Z",
+    "last_attempt": "2026-12-12T18:11:00Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-12T04:47:03Z",
+    "last_success": "2026-12-12T18:11:01Z",
     "rows": 311
   },
   "exposed_unemployment_duration": {
-    "last_attempt": "2026-12-12T04:47:03Z",
+    "last_attempt": "2026-12-12T18:11:01Z",
     "ok": false,
-    "error": "RuntimeError: IPUMS_API_KEY is not set (add it as a GitHub secret)"
+    "error": "IpumsAPIAuthenticationError: brendan.threadgill@gmail.com is not registered to IPUMS cps. Please go to https://uma.pop.umn.edu/cps/registration/new to create or renew your registration."
   },
   "withheld_income_tax": {
-    "last_attempt": "2026-12-12T04:47:03Z",
+    "last_attempt": "2026-12-12T18:11:02Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-12T04:47:55Z",
+    "last_success": "2026-12-12T18:11:52Z",
     "rows": 167
   },
   "mortgage_delinquency": {
-    "last_attempt": "2026-12-12T04:47:55Z",
+    "last_attempt": "2026-12-12T18:11:52Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-12T04:47:55Z",
+    "last_success": "2026-12-12T18:11:53Z",
     "rows": 143
+  },
+  "accenture_revenue_per_employee": {
+    "last_attempt": "2026-12-12T18:10:59Z",
+    "ok": false,
+    "error": "MergeError: Incompatible merge dtype, <StringDtype(na_value=nan)> and dtype('<M8[us]'), both sides must have numeric dtype"
+  },
+  "temp_help_drawdown": {
+    "last_attempt": "2026-12-12T18:11:00Z",
+    "ok": true,
+    "error": null,
+    "awaiting": null,
+    "last_success": "2026-12-12T18:11:00Z",
+    "rows": 443
+  },
+  "recent_grad_unemployment_gap": {
+    "last_attempt": "2026-12-12T18:11:01Z",
+    "ok": true,
+    "error": null,
+    "awaiting": null,
+    "last_success": "2026-12-12T18:11:01Z",
+    "rows": 320
   }
 }
