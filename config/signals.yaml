@@ -97,7 +97,7 @@ signals:
     baseline: {start: 2015-01-01, end: 2019-12-31}
     units: "% change, YoY"
     source_name: Bangko Sentral ng Pilipinas, balance of payments (entered by hand)
-        source_url: https://www.bsp.gov.ph/SitePages/Statistics/Statistics.aspx
+    source_url: https://www.bsp.gov.ph/SitePages/Statistics/Statistics.aspx
     why: >
       Call centers and back-office processing are the Philippines' largest
       services export, and the work is among the easiest for AI to absorb.
