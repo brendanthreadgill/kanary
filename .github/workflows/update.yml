@@ -1,0 +1,48 @@
+name: Update Kanary
+
+on:
+  schedule:
+    - cron: "17 14 * * 1"     # Mondays 14:17 UTC (6:17 am Pacific standard time)
+  workflow_dispatch:           # adds a "Run workflow" button on the Actions tab
+
+permissions:
+  contents: write              # lets the job commit refreshed data
+
+concurrency:
+  group: update-kanary
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240       # the first IPUMS backfill can sit in a queue
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt pytest
+
+      - name: Offline tests
+        run: python -m pytest -q
+
+      - name: Fetch and build
+        env:
+          IPUMS_API_KEY: ${{ secrets.IPUMS_API_KEY }}
+        run: python -m pipeline.run
+
+      - name: Commit refreshed data
+        run: |
+          git config user.name  "kanary-bot"
+          git config user.email "kanary-bot@users.noreply.github.com"
+          git add data docs/data
+          if git diff --cached --quiet; then
+            echo "No changes."
+          else
+            git commit -m "Data update $(date -u +%Y-%m-%d)"
+            git push
+          fi
