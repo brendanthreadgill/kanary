@@ -1,12 +1,18 @@
-"""FRED (Federal Reserve Bank of St. Louis). Uses the public CSV download,
-which needs no API key."""
+"""FRED (Federal Reserve Bank of St. Louis).
+
+Uses the official FRED API when a free key is set in FRED_API_KEY (a GitHub
+secret). The keyless CSV download is only a fallback: FRED tends to stall
+requests to it from cloud servers such as GitHub's.
+"""
 import io
+import os
 
 import pandas as pd
 
 from pipeline.core import fetcher, http_get
 
 FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+FRED_API = "https://api.stlouisfed.org/fred/series/observations"
 
 
 def read_fred_csv(text: str) -> pd.DataFrame:
@@ -18,8 +24,21 @@ def read_fred_csv(text: str) -> pd.DataFrame:
     return raw.dropna()
 
 
+def read_fred_json(payload: dict) -> pd.DataFrame:
+    """Parse the FRED API's observations response. Missing values are '.'."""
+    df = pd.DataFrame(payload["observations"])[["date", "value"]]
+    df["date"] = pd.to_datetime(df["date"])
+    df["value"] = pd.to_numeric(df["value"], errors="coerce")
+    return df.dropna()
+
+
 def get_fred_series(series_id: str) -> pd.DataFrame:
-    r = http_get(FRED_CSV, params={"id": series_id})
+    key = os.environ.get("FRED_API_KEY")
+    if key:
+        r = http_get(FRED_API, params={"series_id": series_id, "api_key": key,
+                                       "file_type": "json"}, timeout=30)
+        return read_fred_json(r.json())
+    r = http_get(FRED_CSV, params={"id": series_id}, timeout=30, retries=2)
     return read_fred_csv(r.text)
 
 

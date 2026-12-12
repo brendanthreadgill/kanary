@@ -50,11 +50,17 @@ the site is at `https://YOUR-USERNAME.github.io/kanary/`.
 On your iPhone, open that address in Safari, tap **Share → Add to Home Screen**.
 Kanary then opens full screen with its own icon, like an app.
 
-### 3. Add the IPUMS key (needed for signal 7 only)
-1. Register for IPUMS CPS at https://cps.ipums.org (free), then create an API
-   key at https://account.ipums.org/api_keys.
-2. Repo **Settings → Secrets and variables → Actions → New repository secret**.
-   Name `IPUMS_API_KEY`, value: your key.
+### 3. Add two free API keys as secrets
+Repo **Settings → Secrets and variables → Actions → New repository secret**,
+once for each:
+
+| Secret name | Where to get it | Used by |
+|---|---|---|
+| `FRED_API_KEY` | https://fredaccount.stlouisfed.org/apikeys (free account) | Signals 1, 4, 6, 9 |
+| `IPUMS_API_KEY` | Register at https://cps.ipums.org, then https://account.ipums.org/api_keys | Signal 7 |
+
+The names must match exactly. Without the FRED key, the pipeline falls back
+to FRED's keyless download, which tends to time out from GitHub's servers.
 
 ### 4. First run
 **Actions** tab → **Update Kanary** → **Run workflow**. After that it runs
@@ -172,6 +178,10 @@ Commit edits to these files and the next run picks them up.
   Read it next to the hiring signals.
 - **Withheld tax (signal 8)** moves when withholding tables change after a tax
   law, not just when wages fall. Check for a policy change before reading a drop.
+  The Treasury redesigned its daily statement in February 2023, so history
+  before then comes from a different table. The two are stitched by date; the
+  year-over-year readings that straddle the switch (Feb 2023 to Jan 2024) mix
+  the two sources.
 - **Mortgage delinquency (signal 9)** is a stand-in for "prime borrowers
   default first". The NY Fed's quarterly household debt report breaks
   delinquency down further and is the natural upgrade.

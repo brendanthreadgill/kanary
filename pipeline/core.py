@@ -82,8 +82,8 @@ def load_occupations() -> dict:
 # ---------------------------------------------------------------------------
 # HTTP with retries
 # ---------------------------------------------------------------------------
-def http_get(url: str, params: dict | None = None, retries: int = 4,
-             timeout: int = 90, headers: dict | None = None) -> requests.Response:
+def http_get(url: str, params: dict | None = None, retries: int = 3,
+             timeout: int = 45, headers: dict | None = None) -> requests.Response:
     hdrs = {"User-Agent": USER_AGENT}
     hdrs.update(headers or {})
     last_err = None
@@ -92,12 +92,16 @@ def http_get(url: str, params: dict | None = None, retries: int = 4,
             r = requests.get(url, params=params, headers=hdrs, timeout=timeout)
             if r.status_code == 200:
                 return r
-            last_err = RuntimeError(f"HTTP {r.status_code} from {r.url}")
+            last_err = RuntimeError(f"HTTP {r.status_code} from {url}")
             if r.status_code in (400, 401, 403, 404):
                 break  # retrying won't help
         except requests.RequestException as e:
-            last_err = e
-        time.sleep(2 ** attempt * 3)
+            # Don't keep the raw exception: its text can include the full URL,
+            # API keys and all, and the status file is committed publicly.
+            host = requests.utils.urlparse(url).netloc
+            last_err = RuntimeError(f"{type(e).__name__} contacting {host}")
+        if attempt < retries - 1:
+            time.sleep(2 ** attempt * 3)
     raise last_err
 
 

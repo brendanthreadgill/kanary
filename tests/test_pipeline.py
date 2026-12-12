@@ -39,24 +39,55 @@ def test_fred_divergence(monkeypatch):
     profits = "date,v\n" + "\n".join(f"{d.date()},{100 * 1.1 ** i}" for i, d in enumerate(q))
     jobs = "date,v\n" + "\n".join(f"{d.date()},1000" for d in m)
     monkeypatch.setattr(fred, "http_get",
-                        lambda url, params: FakeResp(profits if params["id"] == "CP" else jobs))
+                        lambda url, params, **k: FakeResp(profits if params["id"] == "CP" else jobs))
     out = fred.fetch_fred_divergence({"numerator": ["CP"], "denominator": ["A", "B"]}, {})
     # profits +10%/qtr => ~46.4% YoY; flat jobs => 0% => gap ~46.4
     assert out["value"].round(1).eq(46.4).all()
 
 
-def test_treasury_monthly_sum(monkeypatch):
-    days = pd.bdate_range("2024-01-01", "2024-03-15")
-    data = [{"record_date": str(d.date()), "transaction_type": "Deposits",
-             "transaction_catg": "Taxes - Withheld Individual/FICA",
-             "transaction_today_amt": "10"} for d in days]
-    data.append({"record_date": "2024-01-02", "transaction_type": "Deposits",
-                 "transaction_catg": "Customs Duties", "transaction_today_amt": "999"})
-    monkeypatch.setattr(treasury, "http_get", lambda url, params: FakeResp(
-        payload={"data": data, "meta": {"total-pages": 1}}))
-    out = treasury.fetch_treasury_withheld({}, {})
-    assert list(out["date"].dt.month) == [1, 2]          # partial March dropped
-    assert out["value"].iloc[0] == 10 * len([d for d in days if d.month == 1])
+def test_treasury_stitches_old_and_new_tables(monkeypatch):
+    old_days = pd.bdate_range("2023-01-02", "2023-02-28")
+    new_days = pd.bdate_range("2023-02-15", "2023-03-15")
+    old = [{"record_date": str(d.date()), "tax_deposit_type": "Withheld Income and Employment Taxes",
+            "tax_deposit_today_amt": "5"} for d in old_days]
+    old.append({"record_date": "2023-01-03", "tax_deposit_type": "Excise Taxes",
+                "tax_deposit_today_amt": "999"})
+    new = [{"record_date": str(d.date()), "transaction_catg": "Taxes - Withheld Individual/FICA",
+            "transaction_today_amt": "10"} for d in new_days]
+
+    def fake_get(url, params, **k):
+        data = old if url.endswith("federal_tax_deposits") else new
+        return FakeResp(payload={"data": data, "meta": {"total-pages": 1}})
+
+    monkeypatch.setattr(treasury, "http_get", fake_get)
+    out = treasury.fetch_treasury_withheld({}, {}).set_index("date")["value"]
+    jan = 5 * sum(d.month == 1 for d in old_days)
+    feb = (5 * sum(d.month == 2 and d.day < 15 for d in old_days)
+           + 10 * sum(d.month == 2 for d in new_days))   # new table wins on overlap days
+    assert list(out.index.month) == [1, 2]                # partial March dropped
+    assert out.iloc[0] == jan and out.iloc[1] == feb
+
+
+def test_fred_api_json():
+    payload = {"observations": [{"date": "2024-01-01", "value": "1.5"},
+                                {"date": "2024-02-01", "value": "."}]}
+    df = fred.read_fred_json(payload)
+    assert list(df["value"]) == [1.5]
+
+
+def test_errors_never_include_api_keys(monkeypatch):
+    import requests
+    from pipeline import core
+
+    def boom(*a, **k):
+        raise requests.ConnectionError("Max retries exceeded with url: /x?api_key=SECRET123")
+
+    monkeypatch.setattr(core.requests, "get", boom)
+    monkeypatch.setattr(core.time, "sleep", lambda s: None)
+    with pytest.raises(RuntimeError) as e:
+        core.http_get("https://api.stlouisfed.org/fred/series/observations",
+                      params={"api_key": "SECRET123"})
+    assert "SECRET123" not in str(e.value)
 
 
 def test_cps_aggregate_and_ratio():
