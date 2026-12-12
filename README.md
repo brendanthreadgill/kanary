@@ -1,0 +1,180 @@
+# Kanary
+
+A personal early-warning dashboard for one thesis: **AI automation will hit
+mid-level white-collar jobs faster than expected, and because those jobs
+disappear across every industry at once, the people who lose them won't find
+equivalent work. Their spending props up the US consumer economy, so the
+damage eventually reaches consumer spending and consumer credit.**
+
+The signals are ordered along the chain the thesis predicts, so the early
+stages can warn before the headlines do:
+
+| Stage | Signal | Source | Updates |
+|---|---|---|---|
+| 1 Adoption | Profit growth minus white-collar job growth | FRED | Quarterly |
+| 2 First dominoes | Indian IT headcount (TCS, Infosys, Wipro, HCLTech) | Hand-entered | Quarterly |
+| 2 First dominoes | Philippine BPO / IT-services exports | Hand-entered | Quarterly |
+| 2 First dominoes | US temporary help employment | FRED | Monthly |
+| 3 Hiring freeze | Postings: AI-exposed ÷ in-person occupations | Indeed Hiring Lab | Weekly |
+| 3 Hiring freeze | Hires rate, professional & business services | FRED (JOLTS) | Monthly |
+| 4 Non-recovery | Unemployment duration, exposed ÷ everyone else | IPUMS CPS | Monthly |
+| 5 Household strain | Federal income tax withheld (wage proxy) | US Treasury | Monthly |
+| 5 Household strain | Bank mortgage delinquency rate (prime-heavy) | FRED | Quarterly |
+
+---
+
+## One-time setup
+
+### 1. Put the code on GitHub
+1. On github.com, click **New repository**. Name it `kanary`.
+   Choose **Public** (GitHub Pages is free for public repos; private repos
+   need a paid plan for Pages. Everything here is public data anyway.)
+   Don't add a README, .gitignore, or license: the repo should start empty.
+2. In a terminal, from this folder:
+   ```bash
+   git init
+   git add .
+   git commit -m "Initial commit"
+   git branch -M main
+   git remote add origin https://github.com/YOUR-USERNAME/kanary.git
+   git push -u origin main
+   ```
+   If `git push` asks for a password, the easiest fix is installing the
+   GitHub CLI and running `gh auth login` once.
+
+### 2. Turn on the website
+Repo **Settings → Pages**. Under "Build and deployment", choose
+**Deploy from a branch**, branch `main`, folder `/docs`. Save. A minute later
+the site is at `https://YOUR-USERNAME.github.io/kanary/`.
+
+On your iPhone, open that address in Safari, tap **Share → Add to Home Screen**.
+Kanary then opens full screen with its own icon, like an app.
+
+### 3. Add the IPUMS key (needed for signal 7 only)
+1. Register for IPUMS CPS at https://cps.ipums.org (free), then create an API
+   key at https://account.ipums.org/api_keys.
+2. Repo **Settings → Secrets and variables → Actions → New repository secret**.
+   Name `IPUMS_API_KEY`, value: your key.
+
+### 4. First run
+**Actions** tab → **Update Kanary** → **Run workflow**. After that it runs
+every Monday on its own. The first run backfills CPS data from 2015, which can
+sit in the IPUMS queue for a while; later runs only request new months.
+
+If the commit step fails with a permissions error:
+**Settings → Actions → General → Workflow permissions → Read and write**.
+
+---
+
+## How it works
+
+```
+config/signals.yaml ──► pipeline/fetchers/*.py ──► data/signals/<id>.csv ──► pipeline/scoring.py ──► docs/data/dashboard.json ──► docs/ (website)
+   what to fetch          one file per source        date, value              stress z-scores          one JSON file               reads the JSON
+```
+
+- **Fetchers** handle the messiness of each source. Every fetcher returns the
+  same two columns: `date, value`. That contract is what makes signals plug-in.
+- **Scoring** compares each signal with its own baseline ("normal") period and
+  produces a **stress** score: standard deviations from normal, signed so that
+  positive always means "moving the way the thesis predicts". 1 = Watch, 2 = Alert.
+  Stage scores average their signals; the overall score averages the stages.
+- **Failures don't cascade.** If a source is down, its previous data is kept,
+  the error is recorded in `data/fetch_status.json`, and the dashboard flags it.
+
+Run it locally:
+```bash
+pip install -r requirements.txt pytest
+python -m pytest -q                # offline tests
+python -m pipeline.run             # fetch everything + rebuild
+python -m pipeline.run --skip-fetch
+python -m pipeline.run --only temp_help_employment
+cd docs && python -m http.server   # then open http://localhost:8000
+```
+
+---
+
+## Adding a signal
+
+**If an existing fetcher fits, it's config only.** Two ready-made examples:
+
+Labor's share of income (FRED), the macro version of the automation fingerprint:
+```yaml
+  - id: labor_share
+    name: Labor share of income, nonfarm business
+    stage: adoption
+    fetcher: fred
+    params: {series_id: PRS85006173}
+    transform: none
+    direction: lower_is_worse
+    frequency: quarterly
+    baseline: {start: 2010-01-01, end: 2019-12-31}
+    units: "index"
+    source_name: FRED (BLS)
+    source_url: https://fred.stlouisfed.org/series/PRS85006173
+    why: Falling labor share means more output is going to capital, not wages.
+```
+
+Unemployment duration for clerical jobs (the basket already exists in
+`config/occupations.yaml`, and the CPS cache already has the data):
+```yaml
+  - id: clerical_unemployment_duration
+    name: Unemployment duration, clerical support vs. everyone else
+    stage: non_recovery
+    fetcher: cps_unemployment_duration
+    params: {basket: clerical_support, start_year: 2015, pool_months: 3}
+    transform: none
+    direction: higher_is_worse
+    frequency: monthly
+    baseline: {start: 2015-01-01, end: 2019-12-31}
+    units: "ratio of mean weeks unemployed"
+    source_name: IPUMS CPS
+    source_url: https://cps.ipums.org/
+    why: Same test as signal 7, for lower-paid office work.
+```
+
+**If no fetcher fits**, add a file to `pipeline/fetchers/`:
+```python
+from pipeline.core import fetcher, http_get
+
+@fetcher("my_source")
+def fetch_my_source(params, signal):
+    ...                      # get the data
+    return df[["date", "value"]]
+```
+It registers itself automatically. Point a config entry at `fetcher: my_source`.
+
+---
+
+## Hand-entered data
+
+`data/manual/india_it_headcount.csv`: one row per company per quarter. A
+quarter only counts once all four companies are entered, so a half-entered
+quarter doesn't look like a collapse. **Needs backfilling:** it currently has
+three quarters (Mar–Sep 2026). The YoY score needs a year of history, and the
+baseline wants 2015–2019. Until then the card says so.
+
+`data/manual/philippines_bpo_exports.csv`: empty. Quarterly BPO / computer
+services export receipts from the BSP balance-of-payments tables, in USD millions.
+
+Commit edits to these files and the next run picks them up.
+
+---
+
+## Judgment calls to revisit
+
+- **Indeed baseline (signal 5).** Indeed data starts in Feb 2020, so the
+  baseline is Jun 2020 to Nov 2022 (before ChatGPT launched). That window
+  includes the 2021–22 tech hiring boom, which makes "normal" look high and
+  volatile, so the signal is conservative: it takes a big drop to score high.
+  Feb 2020 (= 100 by construction) is the only truly pre-AI, pre-pandemic point.
+- **Profit–payroll gap (signal 1)** also widens early in ordinary recoveries.
+  Read it next to the hiring signals.
+- **Withheld tax (signal 8)** moves when withholding tables change after a tax
+  law, not just when wages fall. Check for a policy change before reading a drop.
+- **Mortgage delinquency (signal 9)** is a stand-in for "prime borrowers
+  default first". The NY Fed's quarterly household debt report breaks
+  delinquency down further and is the natural upgrade.
+- **CPS occupation baskets** are in `config/occupations.yaml`. The run log
+  warns if any code gets zero survey responses.
+- **Thresholds** (1 = Watch, 2 = Alert) are in `config/signals.yaml` under `scoring`.

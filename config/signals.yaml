@@ -1,0 +1,215 @@
+# ---------------------------------------------------------------------------
+# Signal registry. One entry per signal. To add a signal:
+#   1. If an existing fetcher fits (fred, manual_csv, indeed_basket_ratio,
+#      cps_unemployment_duration ...), just add an entry here with new params.
+#   2. Otherwise write a new file in pipeline/fetchers/ that registers a fetcher
+#      with @fetcher("your_name"), then point an entry at it.
+#
+# Fields
+#   id           unique, snake_case; also the CSV filename in data/signals/
+#   stage        one of the stage ids below
+#   fetcher      registered fetcher name
+#   params       passed straight to the fetcher
+#   transform    none | yoy_pct | yoy_pct_3m   (applied before scoring)
+#   direction    higher_is_worse | lower_is_worse   (for the thesis)
+#   frequency    daily | weekly | monthly | quarterly  (used for staleness)
+#   baseline     window that defines "normal" for the z-score
+#   units        label for the transformed value shown on the dashboard
+# ---------------------------------------------------------------------------
+
+stages:
+  - id: adoption
+    name: Adoption
+    description: Companies grow profits without growing white-collar payrolls.
+  - id: first_dominoes
+    name: First dominoes
+    description: Offshore and contract work, the cheapest labor to replace, shrinks first.
+  - id: hiring
+    name: Hiring freeze
+    description: Exposed occupations stop hiring before anyone gets laid off.
+  - id: non_recovery
+    name: Non-recovery
+    description: People from exposed occupations stay unemployed because the job is gone everywhere.
+  - id: household_strain
+    name: Household strain
+    description: White-collar income weakens and debt stress starts with prime borrowers.
+
+scoring:
+  watch_at: 1.0      # stress z-score at or above this = Watch
+  alert_at: 2.0      # stress z-score at or above this = Alert
+  min_baseline_points: 8
+
+signals:
+  # 1 ------------------------------------------------------------------------
+  - id: profit_payroll_divergence
+    name: Profit vs. white-collar payroll divergence
+    stage: adoption
+    fetcher: fred_divergence
+    params:
+      numerator: [CP]                       # Corporate profits after tax
+      denominator: [USPBS, USFIRE, USINFO]  # Prof. & business services, financial, information employment
+    transform: none
+    direction: higher_is_worse
+    frequency: quarterly
+    baseline: {start: 2010-01-01, end: 2019-12-31}
+    units: "pct. pts (profit growth minus job growth, YoY)"
+    source_name: FRED (BEA corporate profits, BLS payrolls)
+    source_url: https://fred.stlouisfed.org/series/CP
+    why: >
+      The automation fingerprint at the economy-wide level. In a normal cycle,
+      profits and white-collar jobs move together. A widening gap means firms
+      are earning more per white-collar worker. Caveat: the gap also widens
+      early in ordinary recoveries, so read it with the hiring signals.
+
+  # 2 ------------------------------------------------------------------------
+  - id: india_it_headcount
+    name: Indian IT services headcount (TCS, Infosys, Wipro, HCLTech)
+    stage: first_dominoes
+    fetcher: manual_csv
+    params:
+      file: india_it_headcount.csv
+      entity_column: company
+      value_column: headcount
+      require_entities: [TCS, Infosys, Wipro, HCLTech]
+    transform: yoy_pct
+    direction: lower_is_worse
+    frequency: quarterly
+    baseline: {start: 2015-01-01, end: 2019-12-31}
+    units: "% change in combined headcount, YoY"
+    source_name: Company quarterly results (entered by hand)
+    source_url: https://www.tcs.com/investor-relations
+    why: >
+      These four firms are the backbone of offshored white-collar work for US
+      companies. If AI substitutes for offshore labor, their combined headcount
+      falls before US jobs do.
+
+  # 3 ------------------------------------------------------------------------
+  - id: philippines_bpo_exports
+    name: Philippine BPO / IT-services exports
+    stage: first_dominoes
+    fetcher: manual_csv
+    params:
+      file: philippines_bpo_exports.csv
+      value_column: value_usd_millions
+    transform: yoy_pct
+    direction: lower_is_worse
+    frequency: quarterly
+    baseline: {start: 2015-01-01, end: 2019-12-31}
+    units: "% change, YoY"
+    source_name: Bangko Sentral ng Pilipinas, balance of payments (entered by hand)
+    source_url: https://www.bsp.gov.ph/SitePages/Statistics/ExternalSector.aspx
+    why: >
+      Call centers and back-office processing are the Philippines' largest
+      services export, and the work is among the easiest for AI to absorb.
+
+  # 4 ------------------------------------------------------------------------
+  - id: temp_help_employment
+    name: US temporary help employment
+    stage: first_dominoes
+    fetcher: fred
+    params: {series_id: TEMPHELPS}
+    transform: yoy_pct
+    direction: lower_is_worse
+    frequency: monthly
+    baseline: {start: 2010-01-01, end: 2019-12-31}
+    units: "% change, YoY"
+    source_name: FRED (BLS)
+    source_url: https://fred.stlouisfed.org/series/TEMPHELPS
+    why: >
+      Contract and temp roles are cut before permanent ones, so temp employment
+      has historically turned down months ahead of overall payrolls.
+
+  # 5 ------------------------------------------------------------------------
+  - id: exposed_postings_ratio
+    name: Job postings, AI-exposed vs. in-person occupations
+    stage: hiring
+    fetcher: indeed_basket_ratio
+    params:
+      basket: white_collar_exposed
+      comparison: in_person
+      variable: total postings
+    transform: none
+    direction: lower_is_worse
+    frequency: weekly
+    baseline: {start: 2020-06-01, end: 2022-11-30}   # before ChatGPT launched
+    units: "ratio x 100 (Feb 2020 = 100)"
+    source_name: Indeed Hiring Lab
+    source_url: https://github.com/hiring-lab/job_postings_tracker
+    why: >
+      Dividing exposed postings by in-person postings cancels out the ordinary
+      business cycle (both fall in a recession). A falling ratio means
+      white-collar hiring is weakening for reasons specific to that work.
+
+  # 6 ------------------------------------------------------------------------
+  - id: pbs_hires_rate
+    name: Hires rate, professional and business services
+    stage: hiring
+    fetcher: fred
+    params: {series_id: JTS540099HIR}
+    transform: none
+    direction: lower_is_worse
+    frequency: monthly
+    baseline: {start: 2010-01-01, end: 2019-12-31}
+    units: "% of employment hired per month"
+    source_name: FRED (BLS JOLTS)
+    source_url: https://fred.stlouisfed.org/series/JTS540099HIR
+    why: >
+      AI displacement should show up first as companies not replacing people
+      who leave: a low-hire, low-fire market.
+
+  # 7 ------------------------------------------------------------------------
+  - id: exposed_unemployment_duration
+    name: Unemployment duration, mid-level white-collar vs. everyone else
+    stage: non_recovery
+    fetcher: cps_unemployment_duration
+    params:
+      basket: midlevel_professional
+      start_year: 2015
+      pool_months: 3
+    transform: none
+    direction: higher_is_worse
+    frequency: monthly
+    baseline: {start: 2015-01-01, end: 2019-12-31}
+    units: "ratio of mean weeks unemployed (exposed / others)"
+    source_name: IPUMS CPS (Census / BLS monthly survey)
+    source_url: https://cps.ipums.org/
+    why: >
+      The core test of the thesis. If a job is gone across the whole economy,
+      people whose last job was in that occupation stay unemployed longer than
+      everyone else. A ratio rising above 1 says exactly that.
+
+  # 8 ------------------------------------------------------------------------
+  - id: withheld_income_tax
+    name: Federal income tax withheld from paychecks
+    stage: household_strain
+    fetcher: treasury_withheld
+    params: {start_date: 2013-01-01}
+    transform: yoy_pct_3m
+    direction: lower_is_worse
+    frequency: monthly
+    baseline: {start: 2014-01-01, end: 2019-12-31}
+    units: "% change, rolling 3 months YoY"
+    source_name: US Treasury, Daily Treasury Statement
+    source_url: https://fiscaldata.treasury.gov/datasets/daily-treasury-statement/
+    why: >
+      A near-real-time proxy for total US wages, published every business day.
+      Caveat: tax-law changes to withholding tables move this too, so check
+      for a policy change before reading a drop as lost income.
+
+  # 9 ------------------------------------------------------------------------
+  - id: mortgage_delinquency
+    name: Mortgage delinquency rate, commercial banks (prime-heavy)
+    stage: household_strain
+    fetcher: fred
+    params: {series_id: DRSFRMACBS}
+    transform: none
+    direction: higher_is_worse
+    frequency: quarterly
+    baseline: {start: 2014-01-01, end: 2019-12-31}
+    units: "% of balances delinquent"
+    source_name: FRED (Federal Reserve)
+    source_url: https://fred.stlouisfed.org/series/DRSFRMACBS
+    why: >
+      Bank-held mortgages skew toward prime, salaried borrowers. Under this
+      thesis, debt stress starts with them rather than with subprime borrowers,
+      the reverse of 2008. Mortgages are paid last, so this is a late signal.

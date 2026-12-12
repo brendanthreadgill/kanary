@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kanary">
+<title>Kanary</title>
+<meta name="description" content="All those spreadsheets will be lost in time, like tears in rain.">
+<link rel="preload" href="fonts/chakra-petch-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+</head>
+<body>
+<div class="viz-root">
+  <header class="masthead">
+    <div class="brand">
+      <h1>Kanary</h1>
+      <p class="tag">All those spreadsheets will be lost in time, like tears in rain.</p>
+    </div>
+    <span class="kana" aria-hidden="true">カナリア</span>
+  </header>
+
+  <section class="readout" id="overall" aria-live="polite"></section>
+
+  <nav aria-label="Stages of the chain">
+    <ol class="stack" id="stack"></ol>
+  </nav>
+
+  <main id="stages"></main>
+
+  <footer class="method">
+    <h2>Reading the stack</h2>
+    <p>Each stage is a link in the chain the thesis predicts: adoption first, household strain last. Earlier stages should light up first.</p>
+    <p><strong>Stress</strong> measures how far a signal sits from its own normal period, in standard deviations, signed so that higher always means moving the way the thesis predicts. Each lit cell is <span id="t-cell">0.3</span>. <span class="sig nominal">✓ nominal</span> below <span id="t-watch">1</span>, <span class="sig watch">! watch</span> from <span id="t-watch2">1</span>, <span class="sig alert">▲ alert</span> from <span id="t-alert">2</span>.</p>
+    <p>On each chart, the shaded band is the normal range (baseline mean ± 1 standard deviation). Data refreshes every Monday. <span id="generated"></span></p>
+  </footer>
+</div>
+<div class="tooltip" id="tooltip" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

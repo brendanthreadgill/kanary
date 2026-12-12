@@ -1,0 +1,13 @@
+date,company,headcount,source
+2026-03-31,TCS,584519,TCS Q4 FY26 factsheet
+2026-03-31,Infosys,328594,Infosys FY26 annual results
+2026-03-31,HCLTech,227181,derived: Q1 FY27 total 223889 + 3292 decline
+2026-03-31,Wipro,242156,Wipro Q4 FY26 results
+2026-06-30,TCS,593798,TCS Q1 FY27 factsheet
+2026-06-30,Infosys,328062,Infosys Q1 FY27 results
+2026-06-30,HCLTech,223889,derived: Q2 FY27 total 230339 - 6450 added
+2026-06-30,Wipro,243044,Wipro Q1 FY27 results
+2026-09-30,TCS,598056,TCS Q2 FY27 factsheet
+2026-09-30,Infosys,332542,Infosys Q2 FY27 results
+2026-09-30,HCLTech,230339,HCLTech Q2 FY27 results
+2026-09-30,Wipro,236328,derived: Q1 FY27 total 243044 - 6716 reduction

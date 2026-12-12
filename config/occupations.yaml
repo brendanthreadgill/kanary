@@ -1,0 +1,68 @@
+# Occupation baskets, shared by any signal that names them.
+# Adding a basket here and pointing a new signal at it is the cheapest way
+# to add a signal: no code changes.
+
+# --- Indeed Hiring Lab categories (exact display_name values) --------------
+indeed:
+  white_collar_exposed:
+    - Accounting
+    - Administrative Assistance
+    - Banking & Finance
+    - Customer Service
+    - Data & Analytics
+    - Human Resources
+    - Insurance
+    - IT Systems & Solutions
+    - Legal
+    - Marketing
+    - Media & Communications
+    - Project Management
+    - Software Development
+  in_person:
+    - Cleaning & Sanitation
+    - Construction
+    - Driving
+    - Food Preparation & Service
+    - Installation & Maintenance
+    - Loading & Stocking
+    - Nursing
+    - Personal Care & Home Health
+
+# --- CPS occupation codes, IPUMS OCC2010 (2010 Census basis, harmonized) ----
+# Codes checked against the IPUMS OCC2010 code list. The pipeline logs how many
+# survey responses each code gets, so a typo shows up as a zero.
+cps_occ2010:
+  midlevel_professional:
+    540: Claims adjusters, appraisers, examiners, and investigators
+    620: Human resources, training, and labor relations specialists
+    710: Management analysts
+    730: Other business operations and management specialists
+    800: Accountants and auditors
+    820: Budget analysts
+    830: Credit analysts
+    840: Financial analysts
+    860: Insurance underwriters
+    910: Credit counselors and loan officers
+    940: Tax preparers
+    950: Financial specialists, nec
+    1000: Computer scientists and systems analysts / web developers
+    1010: Computer programmers
+    1020: Software developers
+    2140: Paralegals and legal assistants
+    2810: Editors, news analysts, reporters, and correspondents
+    2825: Public relations specialists
+    2840: Technical writers
+    2850: Writers and authors
+  clerical_support:          # not used yet: ready-made basket for signal #10+
+    5100: Bill and account collectors
+    5110: Billing and posting clerks
+    5120: Bookkeeping, accounting, and auditing clerks
+    5140: Payroll and timekeeping clerks
+    5240: Customer service representatives
+    5330: Loan interviewers and clerks
+    5360: Human resources assistants
+    5400: Receptionists and information clerks
+    5700: Secretaries and administrative assistants
+    5810: Data entry keyers
+    5840: Insurance claims and policy processing clerks
+    5860: Office clerks, general
