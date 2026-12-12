@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import re
 import traceback
 from datetime import datetime, timezone
 
@@ -23,6 +24,14 @@ from pipeline.core import (DATA_DIR, DOCS_DATA, FETCHERS, AwaitingData, clean_se
 from pipeline.scoring import mean_or_none, score_signal, status_for
 
 STATUS_FILE = DATA_DIR / "fetch_status.json"
+
+
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+
+
+def scrub(text: str) -> str:
+    """Remove email addresses: error text is committed to a public repo."""
+    return EMAIL.sub("[email removed]", text)
 
 
 def now_iso() -> str:
@@ -53,8 +62,8 @@ def fetch_all(cfg: dict, only: list[str] | None) -> dict:
             entry.update(ok=True, error=None, awaiting=str(e))
             log.info("WAIT %-32s %s", sid, e)
         except Exception as e:  # keep old data, record the problem
-            entry.update(ok=False, error=f"{type(e).__name__}: {e}"[:300])
-            log.error("FAIL %-32s %s", sid, e)
+            entry.update(ok=False, error=scrub(f"{type(e).__name__}: {e}")[:300])
+            log.error("FAIL %-32s %s", sid, scrub(str(e)))
             log.debug(traceback.format_exc())
     STATUS_FILE.write_text(json.dumps(status, indent=2))
     return status

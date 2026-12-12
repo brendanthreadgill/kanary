@@ -170,3 +170,18 @@ def test_sec_quarters_ttm_and_per_employee(monkeypatch, tmp_path):
     monkeypatch.setattr(sec_edgar, "_sec_get", lambda url: {"units": {"USD": usd}})
     out = sec_edgar.fetch_revenue_per_employee({"cik": 1, "headcount_file": "h.csv"}, {})
     assert out["value"].round(6).tolist() == [0.022, 0.015]   # $ thousands per person
+
+
+def test_every_manual_csv_parses_cleanly():
+    """Catches unquoted commas and other breakage in hand-entered files."""
+    from pipeline.core import MANUAL_DIR
+    for path in MANUAL_DIR.glob("*.csv"):
+        df = pd.read_csv(path)
+        assert "date" in df.columns, path.name
+        pd.to_datetime(df["date"], format="%Y-%m-%d")      # raises if misaligned
+        assert not isinstance(df.index, pd.MultiIndex) and df.index.dtype.kind == "i", path.name
+
+
+def test_scrub_removes_emails():
+    from pipeline.run import scrub
+    assert "someone@example.com" not in scrub("user someone@example.com is not registered")
