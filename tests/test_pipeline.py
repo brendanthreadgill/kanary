@@ -206,3 +206,52 @@ def test_chain_status_rules():
     assert chain_status(st("watch", "watch", "calm", "alert", "watch"), rules) == \
         {"status": "calm", "lit_through": 2, "alerts": 1}
     assert chain_status(st("calm", "watch", "watch", "watch", "watch"), rules)["lit_through"] == 0
+
+
+def test_cps_candidates_built_from_calendar():
+    from datetime import date
+    from pipeline.fetchers.ipums_cps import candidate_samples
+    ids = candidate_samples(2025, today=date(2026, 1, 15))
+    assert ids[0] == "cps2025_01b" and ids[-1] == "cps2025_12b"
+    assert "cps2025_10b" not in ids          # shutdown month never fielded
+    assert len(ids) == 11
+
+
+def test_cps_submit_drops_unreleased_months():
+    from pipeline.fetchers.ipums_cps import submit_dropping_unavailable
+    calls = []
+
+    def submit(ids):
+        calls.append(list(ids))
+        if "cps2026_11b" in ids:
+            raise RuntimeError("Invalid sample: cps2026_11b is not available")
+        return "ok"
+
+    result, used = submit_dropping_unavailable(submit, ["cps2026_10b", "cps2026_11b"])
+    assert result == "ok" and used == ["cps2026_10b"] and len(calls) == 2
+
+
+def test_chain_linked_yoy_ignores_missing_companies():
+    import pandas as pd
+    from pipeline.fetchers.manual_csv import chain_linked_yoy
+    df = pd.DataFrame({
+        "date": pd.to_datetime(["2016-03-31"] * 2 + ["2017-03-31"] * 3),
+        "company": ["A", "B", "A", "B", "C"],
+        "headcount": [100, 100, 110, 110, 999],   # C is new in 2017: must not count
+    })
+    out = chain_linked_yoy(df, "company", "headcount", 2)
+    assert len(out) == 1 and abs(out["value"].iloc[0] - 10.0) < 1e-9
+
+
+def test_sparse_signal_keeps_clean_baseline():
+    import pandas as pd
+    from pipeline.scoring import score_signal
+    raw = pd.DataFrame({"date": pd.to_datetime([f"{y}-03-31" for y in range(2016, 2027)]),
+                        "value": [10, 8, 2, 9, 7, 8, 20, -3, -2, 1, 0]})
+    sig = {"direction": "lower_is_worse", "transform": "none", "frequency": "annual",
+           "baseline": {"start": "2015-01-01", "end": "2019-12-31"},
+           "min_baseline_points": 4}
+    scoring = {"min_baseline_points": 8, "watch_at": 1, "alert_at": 2}
+    out = score_signal(raw, sig, scoring, pd.Timestamp("2026-06-01"))
+    assert out["baseline"]["end"] == "2019-03-31"       # window kept, not all history
+    assert out["baseline"]["provisional"] is True       # still reduced weight

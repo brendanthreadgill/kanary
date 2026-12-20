@@ -14,7 +14,7 @@ stages can warn before the headlines do:
 | 1 Adoption | Profit growth minus white-collar job growth | FRED | Quarterly |
 | 1 Adoption | Accenture revenue per employee | SEC EDGAR + hand-entered headcount | Quarterly |
 | 2 First dominoes | Indian IT headcount (TCS, Infosys, Wipro, HCLTech) | Hand-entered | Quarterly |
-| 2 First dominoes | Philippine BPO / IT-services exports | Hand-entered | Quarterly |
+| 2 First dominoes | Philippine outsourcing-heavy services exports | Hand-entered | Annual |
 | 2 First dominoes | US temporary help employment | FRED | Monthly |
 | 2 First dominoes | Temp help employment, distance below peak | FRED | Monthly |
 | 3 Hiring freeze | Postings: AI-exposed ÷ in-person occupations | Indeed Hiring Lab | Weekly |
@@ -168,11 +168,15 @@ It registers itself automatically. Point a config entry at `fetcher: my_source`.
 
 ## Hand-entered data
 
-`data/manual/india_it_headcount.csv`: one row per company per quarter. A
-quarter only counts once all four companies are entered, so a half-entered
-quarter doesn't look like a collapse. **Needs backfilling:** it currently has
-three quarters (Mar–Sep 2026). The YoY score needs a year of history, and the
-baseline wants 2015–2019. Until then the card says so.
+`data/manual/india_it_headcount.csv`: one row per company per date (fiscal
+year-ends on March 31, plus recent quarters). Every row says where its number
+came from; "derived" rows are computed from a closing figure and a reported
+net addition, and "secondary" rows come from a data site rather than the
+company. History has gaps (Wipro FY16–17, FY20, FY22–23; HCLTech FY15 and
+FY18–20, FY23). That's fine: the score compares only companies present at
+both ends of each year (`chain_link: true`), so a missing figure can't fake
+a jump. Fill gaps whenever you come across the numbers. A date needs at
+least two matched companies to count.
 
 `data/manual/accenture_headcount.csv`: one row per quarter-end, from each
 Accenture earnings release ("approximately X people"). Revenue is fetched
@@ -181,8 +185,20 @@ quarter a year earlier, so quarterly scoring starts once a full year of
 quarters is entered. Rows marked "secondary" were taken from a data site,
 not Accenture itself; worth checking against the 10-K when you have time.
 
-`data/manual/philippines_bpo_exports.csv`: empty. Quarterly BPO / computer
-services export receipts from the BSP balance-of-payments tables, in USD millions.
+`data/manual/philippines_bpo_exports.csv`: annual, USD millions, 2014 on. The
+value is World Bank total services exports (BX.GSR.NFSV.CD) times the share
+from "communications, computer, etc." (BX.GSR.CMCP.ZS). That share covers
+business process, computer, telecom, professional and technical services,
+which is the outsourcing-heavy part; travel and transport are left out. The
+World Bank adds each year's figure around mid-year. BSP's quarterly
+balance-of-payments tables would be more current, but its site blocks
+automated reading.
+
+**Sparse signals and the baseline.** These two (and Accenture) have only 4–5
+readings in 2015–2019. Normally fewer than 8 means "score against all history",
+but here that would count 2023–25 shrinkage as normal. So each sets
+`min_baseline_points: 4`: it keeps the pre-2020 window and counts at half
+weight until more history is filled in.
 
 Commit edits to these files and the next run picks them up.
 

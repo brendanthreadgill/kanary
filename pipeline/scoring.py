@@ -11,7 +11,7 @@ import math
 
 import pandas as pd
 
-STALE_AFTER_DAYS = {"daily": 14, "weekly": 21, "monthly": 75, "quarterly": 200}
+STALE_AFTER_DAYS = {"daily": 14, "weekly": 21, "monthly": 75, "quarterly": 200, "annual": 560}
 
 
 # ---------------------------------------------------------------------------
@@ -73,9 +73,14 @@ def score_signal(raw: pd.DataFrame | None, sig: dict, scoring: dict,
     b = sig.get("baseline", {})
     window = s[(s["date"] >= pd.Timestamp(b.get("start", "1900-01-01")))
                & (s["date"] <= pd.Timestamp(b.get("end", "2100-01-01")))]
-    provisional = False
-    if len(window) < scoring["min_baseline_points"]:
-        window, provisional = s, True    # fall back to all history, and say so
+    # Fewer points than the global minimum makes the baseline provisional
+    # (half weight). Only fall back to all history if there are fewer than the
+    # signal's own minimum, so sparse annual signals keep their clean window.
+    provisional = len(window) < scoring["min_baseline_points"]
+    keep_window = len(window) >= sig.get("min_baseline_points", scoring["min_baseline_points"])
+    thin_window = provisional and keep_window
+    if provisional and not keep_window:
+        window = s                       # fall back to all history, and say so
 
     mu, sd = window["value"].mean(), window["value"].std()
     sign = 1 if sig["direction"] == "higher_is_worse" else -1
@@ -100,7 +105,10 @@ def score_signal(raw: pd.DataFrame | None, sig: dict, scoring: dict,
         "sd": None if not sd or math.isnan(sd) else round(float(sd), 3),
         "provisional": provisional,
     }
-    if provisional and not out["note"]:
+    if thin_window and not out["note"]:
+        out["note"] = (f"Normal period has only {len(window)} readings, so this "
+                       "counts at reduced weight")
+    elif provisional and not out["note"]:
         out["note"] = "Scored against all history so far, because the normal period has too little data"
 
     age = (today - last["date"]).days

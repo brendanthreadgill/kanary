@@ -1,13 +1,51 @@
 date,company,headcount,source
-2026-03-31,TCS,584519,TCS Q4 FY26 factsheet
-2026-03-31,Infosys,328594,Infosys FY26 annual results
-2026-03-31,HCLTech,227181,derived: Q1 FY27 total 223889 + 3292 decline
-2026-03-31,Wipro,242156,Wipro Q4 FY26 results
-2026-06-30,TCS,593798,TCS Q1 FY27 factsheet
+2014-03-31,Infosys,160405,stockanalysis.com (Infosys SEC filings)
+2015-03-31,Infosys,176187,stockanalysis.com (Infosys SEC filings)
+2016-03-31,Infosys,194044,stockanalysis.com (Infosys SEC filings)
+2017-03-31,Infosys,200364,stockanalysis.com (Infosys SEC filings)
+2018-03-31,Infosys,204107,stockanalysis.com (Infosys SEC filings)
+2019-03-31,Infosys,228123,stockanalysis.com (Infosys SEC filings)
+2020-03-31,Infosys,242371,stockanalysis.com (Infosys SEC filings)
+2021-03-31,Infosys,259619,stockanalysis.com (Infosys SEC filings)
+2022-03-31,Infosys,314015,stockanalysis.com (Infosys SEC filings)
+2023-03-31,Infosys,343234,stockanalysis.com (Infosys SEC filings)
+2024-03-31,Infosys,317240,stockanalysis.com (Infosys SEC filings)
+2025-03-31,Infosys,323578,stockanalysis.com (Infosys SEC filings)
+2025-09-30,Infosys,331991,news report of Infosys Q2 FY26 results
+2026-03-31,Infosys,328594,Infosys FY26 results
 2026-06-30,Infosys,328062,Infosys Q1 FY27 results
-2026-06-30,HCLTech,223889,derived: Q2 FY27 total 230339 - 6450 added
-2026-06-30,Wipro,243044,Wipro Q1 FY27 results
-2026-09-30,TCS,598056,TCS Q2 FY27 factsheet
 2026-09-30,Infosys,332542,Infosys Q2 FY27 results
+2015-03-31,TCS,319656,TCS FY2015 results (tcs.com)
+2016-03-31,TCS,353843,"derived: FY17 closing 387,223 minus FY17 net addition 33,380 (TCS Q4 FY17 fact sheet)"
+2017-03-31,TCS,387223,TCS Q4 FY17 fact sheet
+2018-03-31,TCS,394998,TCS GRI Sustainability Report 2017-18
+2019-03-31,TCS,424285,TCS Q4 FY19 press release
+2020-03-31,TCS,448464,"derived: FY21 closing 488,649 minus FY21 net addition 40,185 (TCS FY21 results)"
+2021-03-31,TCS,488649,TCS FY21 results
+2022-03-31,TCS,592195,stockanalysis.com (company filings)
+2023-03-31,TCS,614795,stockanalysis.com (company filings)
+2024-03-31,TCS,601546,stockanalysis.com (company filings)
+2025-03-31,TCS,607979,TCS FY25 results (Entrepreneur India)
+2025-06-30,TCS,613069,TCS Q1 FY26 disclosures (sightsinplus summary)
+2026-03-31,TCS,584519,TCS Q4 FY26 fact sheet
+2026-06-30,TCS,593798,TCS Q1 FY27 fact sheet
+2026-09-30,TCS,598056,TCS Q2 FY27 fact sheet
+2015-03-31,Wipro,158217,Wipro Q4 FY15 6-K (IT Services closing headcount)
+2018-03-31,Wipro,159923,Wipro Q4 FY19 analyst data sheet (FY18 closing employee count)
+2019-03-31,Wipro,171425,Wipro Q4 FY19 analyst data sheet
+2021-03-31,Wipro,197712,Wipro Q4 FY21 analyst data sheet
+2024-03-31,Wipro,234054,Wipro FY24 (Wikipedia citing annual report)
+2025-03-31,Wipro,233346,Wipro FY26 annual report (prior-year comparison)
+2025-09-30,Wipro,235492,Wipro Q2 FY26 (People Matters)
+2026-03-31,Wipro,242156,Wipro FY26 annual report
+2026-06-30,Wipro,243044,Wipro Q1 FY27 results
+2026-09-30,Wipro,236328,Wipro Q2 FY27 results
+2016-03-31,HCLTech,104896,HCLTech Q4 FY17 results (prior-year comparison)
+2017-03-31,HCLTech,115973,HCLTech Q4 FY17 results
+2021-03-31,HCLTech,168977,HCLTech Q4 FY22 results (prior-year comparison)
+2022-03-31,HCLTech,208877,HCLTech Q4 FY22 results
+2024-03-31,HCLTech,227481,HCLTech FY24 (Wikipedia citing annual report)
+2025-03-31,HCLTech,223420,secondary (Trading Economics); check against FY25 annual report
+2026-03-31,HCLTech,227181,"derived: Q1 FY27 total 223,889 plus Q1 decline 3,292; company fast facts say about 227,000"
+2026-06-30,HCLTech,223889,"derived: Q2 FY27 total 230,339 minus Q2 additions 6,450"
 2026-09-30,HCLTech,230339,HCLTech Q2 FY27 results
-2026-09-30,Wipro,236328,derived: Q1 FY27 total 243044 - 6716 reduction

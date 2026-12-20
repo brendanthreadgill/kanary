@@ -88,6 +88,7 @@ signals:
     direction: higher_is_worse
     frequency: quarterly
     baseline: {start: 2015-01-01, end: 2019-12-31}
+    min_baseline_points: 4      # sparse history: keep the pre-2020 window
     units: "% change in revenue per person, YoY"
     source_name: SEC EDGAR filings (revenue) + Accenture releases (headcount, entered by hand)
     source_url: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=1467373
@@ -108,13 +109,15 @@ signals:
       file: india_it_headcount.csv
       entity_column: company
       value_column: headcount
-      require_entities: [TCS, Infosys, Wipro, HCLTech]
-    transform: yoy_pct
+      chain_link: true          # compare only companies present at both dates
+      min_entities: 2
+    transform: none             # the fetcher already returns YoY %
     direction: lower_is_worse
     frequency: quarterly
     baseline: {start: 2015-01-01, end: 2019-12-31}
-    units: "% change in combined headcount, YoY"
-    source_name: Company quarterly results (entered by hand)
+    min_baseline_points: 4      # sparse history: keep the pre-2020 window
+    units: "% change in combined headcount, YoY (matched companies)"
+    source_name: Company results and filings (entered by hand; source on every row)
     source_url: https://www.tcs.com/investor-relations
     why: >
       These four firms are the backbone of offshored white-collar work for US
@@ -124,8 +127,8 @@ signals:
   # 3 ------------------------------------------------------------------------
   - id: philippines_bpo_exports
     weight: 0.6
-    weight_reason: "Same logic as Indian IT; the category also includes some non-BPO work."
-    name: Philippine BPO / IT-services exports
+    weight_reason: "Same logic as Indian IT; the category also includes some non-BPO work, and it is annual."
+    name: Philippine outsourcing-heavy services exports
     stage: first_dominoes
     fetcher: manual_csv
     params:
@@ -133,14 +136,18 @@ signals:
       value_column: value_usd_millions
     transform: yoy_pct
     direction: lower_is_worse
-    frequency: quarterly
+    frequency: annual
     baseline: {start: 2015-01-01, end: 2019-12-31}
-    units: "% change, YoY"
-    source_name: Bangko Sentral ng Pilipinas, balance of payments (entered by hand)
-    source_url: https://www.bsp.gov.ph/SitePages/Statistics/Statistics.aspx
+    min_baseline_points: 4      # sparse history: keep the pre-2020 window
+    units: "% change, YoY (annual)"
+    source_name: World Bank WDI from IMF balance of payments (entered by hand)
+    source_url: https://data.worldbank.org/indicator/BX.GSR.CMCP.ZS?locations=PH
     why: >
       Call centers and back-office processing are the Philippines' largest
       services export, and the work is among the easiest for AI to absorb.
+      This counts every outsourcing-heavy line: business process, computer,
+      telecom, professional and technical services. Travel and transport
+      are left out.
 
   # 4 ------------------------------------------------------------------------
   - id: temp_help_employment

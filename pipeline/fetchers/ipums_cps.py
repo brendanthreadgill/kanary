@@ -12,6 +12,7 @@ How it works
 """
 import os
 import re
+from datetime import date
 import tempfile
 from pathlib import Path
 
@@ -55,11 +56,20 @@ def _download(client, samples: list[str]) -> pd.DataFrame:
             ex.select_cases("EMPSTAT", UNEMPLOYED)
         return ex
 
+    def submit(chosen, select=True):
+        def go(ids):
+            nonlocal samples
+            samples = ids
+            return client.submit_extract(build(select))
+        return submit_dropping_unavailable(go, chosen)
+
     try:
-        extract = client.submit_extract(build(select=True))
+        extract, samples = submit(samples)
     except Exception as e:  # case selection rejected: fall back to full sample
         log.warning("Case selection failed (%s); requesting full sample", e)
-        extract = client.submit_extract(build(select=False))
+        extract, samples = submit(samples, select=False)
+    if extract is None:
+        return pd.DataFrame(columns=["date", "occ2010", "wsum", "wdur", "n"])
 
     log.info("IPUMS extract %s submitted for %d months; waiting...",
              extract.extract_id, len(samples))
@@ -73,26 +83,50 @@ def _download(client, samples: list[str]) -> pd.DataFrame:
     return _aggregate(micro)
 
 
-def list_basic_monthly(client, start_year: int) -> list[str]:
-    """All basic monthly CPS sample ids from start_year on. The API returns
-    the sample list in pages; ipumspy's helper reads only the first, so page
-    through it here."""
-    url = f"{client.base_url}/metadata/samples"
-    names, page = [], 1
-    while page <= 50:                  # safety cap
-        payload = client.get(url, params={"collection": "cps", "pageSize": 500,
-                                          "pageNumber": page,
-                                          "version": client.api_version}).json()
-        data = payload.get("data") or []
-        names += [item["name"] for item in data]
-        has_next = (payload.get("links") or {}).get("nextPage")
-        if not data or (not has_next and len(data) < 500):
-            break
-        page += 1
-    found = sorted(n for n in set(names)
-                   if (m := BASIC_MONTHLY.match(n)) and int(m.group(1)) >= start_year)
-    log.info("IPUMS lists %d basic monthly CPS samples since %d", len(found), start_year)
-    return found
+# Months the Census Bureau never fielded (Oct 2025: federal shutdown).
+NEVER_FIELDED = {"cps2025_10b"}
+SAMPLE_ID = re.compile(r"cps\d{4}_\d{2}b")
+
+
+def candidate_samples(start_year: int, today: date | None = None) -> list[str]:
+    """Every basic monthly CPS sample id from January of start_year through
+    last month. IPUMS's sample list proved unreliable (it returned the same
+    scattered few dozen months whatever page was asked for), so the ids are
+    built from the calendar instead; months IPUMS hasn't released yet are
+    dropped when an extract is submitted."""
+    today = today or date.today()
+    out, y, m = [], start_year, 1
+    while (y, m) < (today.year, today.month):
+        sid = f"cps{y}_{m:02d}b"
+        if sid not in NEVER_FIELDED:
+            out.append(sid)
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def submit_dropping_unavailable(submit, samples: list[str]):
+    """Call submit(samples). If IPUMS rejects ids it doesn't have, drop them
+    and try again. Returns (result, samples actually used)."""
+    samples = list(samples)
+    for _ in range(12):
+        try:
+            return submit(samples), samples
+        except Exception as e:
+            named = set(SAMPLE_ID.findall(str(e))) & set(samples)
+            if not named:
+                # The error names no sample. If it's only the newest month
+                # that's unreleased, dropping it fixes things; otherwise re-raise.
+                newest = samples[-1]
+                recent = (date.today() - date(int(newest[3:7]), int(newest[8:10]), 1)).days < 200
+                if len(samples) > 1 and recent:
+                    named = {newest}
+                else:
+                    raise
+            log.info("IPUMS doesn't have %s yet; skipping", ", ".join(sorted(named)))
+            samples = [s for s in samples if s not in named]
+            if not samples:
+                return None, []
+    raise RuntimeError("IPUMS kept rejecting sample ids")
 
 
 def update_cache(start_year: int) -> pd.DataFrame:
@@ -108,8 +142,9 @@ def update_cache(start_year: int) -> pd.DataFrame:
     client = IpumsApiClient(key)
 
     have = set(pd.to_datetime(cache["date"]).dt.strftime("%Y-%m")) if len(cache) else set()
-    wanted = [sid for sid in list_basic_monthly(client, start_year)
+    wanted = [sid for sid in candidate_samples(start_year)
               if f"{sid[3:7]}-{sid[8:10]}" not in have]
+    log.info("CPS cache has %d months; requesting %d more", len(have), len(wanted))
     if not wanted:
         log.info("CPS cache is up to date")
         return cache
