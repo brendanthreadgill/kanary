@@ -51,13 +51,16 @@ def fetch_all(cfg: dict, only: list[str] | None) -> dict:
         try:
             if fn is None:
                 raise KeyError(f"No fetcher registered as '{sig['fetcher']}'")
-            df = clean_series(fn(sig.get("params", {}), sig))
+            raw = fn(sig.get("params", {}), sig)
+            warning = raw.attrs.get("warning")   # worked, but with a problem worth showing
+            df = clean_series(raw)
             if df.empty:
                 raise ValueError("Fetcher returned no rows")
             save_series(sid, df)
             entry.update(ok=True, error=None, awaiting=None,
+                         warning=scrub(warning)[:300] if warning else None,
                          last_success=now_iso(), rows=len(df))
-            log.info("OK   %-32s %5d rows, latest %s", sid, len(df),
+            log.info("%s %-32s %5d rows, latest %s", "WARN" if warning else "OK  ", sid, len(df),
                      df["date"].max().date())
         except AwaitingData as e:
             entry.update(ok=True, error=None, awaiting=str(e))
@@ -86,6 +89,7 @@ def build_dashboard(cfg: dict, status: dict) -> dict:
             "manual": sig["fetcher"] == "manual_csv",
             "fetch_error": None if st.get("ok", True) else st.get("error"),
             "awaiting": st.get("awaiting"),
+            "fetch_warning": st.get("warning"),
             "last_success": st.get("last_success"),
             "weight": float(sig.get("weight", 1.0)),
             "effective_weight": effective_weight(sig, scored, scoring),

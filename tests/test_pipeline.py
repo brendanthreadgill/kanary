@@ -217,18 +217,69 @@ def test_cps_candidates_built_from_calendar():
     assert len(ids) == 11
 
 
-def test_cps_submit_drops_unreleased_months():
+def fake_ipums(available, calls=None):
+    """Stands in for IPUMS: rejects a request, naming the ids it doesn't have."""
+    def submit(ids):
+        if calls is not None:
+            calls.append(list(ids))
+        bad = [i for i in ids if i not in available]
+        if bad:
+            raise RuntimeError("\n".join(f"Invalid sample name: {i}" for i in bad))
+        return "ok"
+    return submit
+
+
+def test_cps_submit_retries_as_supplement_then_drops():
     from pipeline.fetchers.ipums_cps import submit_dropping_unavailable
     calls = []
+    submit = fake_ipums({"cps2026_08s", "cps2026_09b"}, calls)
+    result, used = submit_dropping_unavailable(
+        submit, ["cps2026_08b", "cps2026_09b", "cps2026_10b"])
+    assert result == "ok" and used == ["cps2026_08s", "cps2026_09b"]   # Oct isn't out at all
+    assert len(calls) == 3
+
+
+def test_cps_march_never_becomes_the_annual_survey():
+    from pipeline.fetchers.ipums_cps import submit_dropping_unavailable
+    calls = []
+    submit = fake_ipums({"cps2026_03s", "cps2026_04s"}, calls)
+    _, used = submit_dropping_unavailable(submit, ["cps2026_03b", "cps2026_04b"])
+    assert used == ["cps2026_04s"]
+    assert not any("cps2026_03s" in c for c in calls)
+
+
+def test_cps_other_errors_are_not_mistaken_for_missing_months():
+    from pipeline.fetchers.ipums_cps import submit_dropping_unavailable
 
     def submit(ids):
-        calls.append(list(ids))
-        if "cps2026_11b" in ids:
-            raise RuntimeError("Invalid sample: cps2026_11b is not available")
-        return "ok"
+        raise RuntimeError("API key is invalid or expired")
 
-    result, used = submit_dropping_unavailable(submit, ["cps2026_10b", "cps2026_11b"])
-    assert result == "ok" and used == ["cps2026_10b"] and len(calls) == 2
+    with pytest.raises(RuntimeError, match="invalid or expired"):
+        submit_dropping_unavailable(submit, ["cps2026_10b", "cps2026_11b"])
+
+
+def test_cps_coverage_warning():
+    from datetime import date
+    from pipeline.fetchers.ipums_cps import coverage_warning
+    today = date(2026, 1, 15)
+    months = [f"2025-{m:02d}-01" for m in range(1, 12) if m != 10]
+    full = pd.DataFrame({"date": pd.to_datetime(months)})
+    assert coverage_warning(full, 2025, today) is None    # only Dec, not out yet, is missing
+    gappy = full[full["date"] != "2025-06-01"]
+    assert coverage_warning(gappy, 2025, today) == "1 of 11 survey months are missing (2025-06)"
+
+
+def test_cps_missing_key_shows_on_dashboard(monkeypatch, tmp_path):
+    from pipeline import core, run
+    monkeypatch.delenv("IPUMS_API_KEY", raising=False)
+    monkeypatch.setattr(run, "STATUS_FILE", tmp_path / "status.json")
+    monkeypatch.setattr(core, "SIGNAL_DIR", tmp_path)
+    cfg = load_config()
+    sid = "exposed_unemployment_duration"
+    status = run.fetch_all(cfg, [sid])
+    assert status[sid]["ok"] is True and "IPUMS_API_KEY is not set" in status[sid]["warning"]
+    card = next(s for s in run.build_dashboard(cfg, status)["signals"] if s["id"] == sid)
+    assert "IPUMS_API_KEY is not set" in card["fetch_warning"]
 
 
 def test_chain_linked_yoy_ignores_missing_companies():

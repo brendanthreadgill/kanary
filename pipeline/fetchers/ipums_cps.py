@@ -7,6 +7,11 @@ How it works
 - Stores a basket-agnostic cache, data/cache/cps_unemployed_by_occ.csv, with one
   row per month x occupation code. Any basket in config/occupations.yaml can
   be scored from it, so adding a second CPS signal needs no new download.
+- IPUMS files each month under one of two ids: `cpsYYYY_MMb` (basic survey
+  only) or `cpsYYYY_MMs` (basic survey plus that month's supplement). Both hold
+  the monthly survey this signal uses. March is the exception: `03s` is the
+  separate annual ASEC survey, so March is only ever requested as `03b`.
+- Months it can't get are reported as a warning on the dashboard card.
 - Needs a free IPUMS API key in the IPUMS_API_KEY environment variable
   (a GitHub Actions secret when running there).
 """
@@ -26,7 +31,9 @@ UNEMPLOYED = [20, 21, 22]   # EMPSTAT: unemployed (experienced or new worker)
 NO_OCCUPATION = {9920, 9999}
 DURUNEMP_NIU = 999
 CHUNK_MONTHS = 36           # months per extract request
-BASIC_MONTHLY = re.compile(r"^cps(\d{4})_(\d{2})b$")
+EXTRACT_TIMEOUT = 3600      # seconds to wait for one extract. The full backfill is
+                            # 3 extracts, and the whole job is cut off at 4 hours.
+OVERDUE_AFTER_DAYS = 75     # a month missing longer than this isn't just unreleased
 
 
 def load_cache() -> pd.DataFrame:
@@ -73,7 +80,7 @@ def _download(client, samples: list[str]) -> pd.DataFrame:
 
     log.info("IPUMS extract %s submitted for %d months; waiting...",
              extract.extract_id, len(samples))
-    client.wait_for_extract(extract, timeout=3 * 3600)
+    client.wait_for_extract(extract, timeout=EXTRACT_TIMEOUT)
     with tempfile.TemporaryDirectory() as tmp:
         client.download_extract(extract, download_dir=tmp)
         ddi_path = next(Path(tmp).glob("*.xml"))
@@ -85,15 +92,15 @@ def _download(client, samples: list[str]) -> pd.DataFrame:
 
 # Months the Census Bureau never fielded (Oct 2025: federal shutdown).
 NEVER_FIELDED = {"cps2025_10b"}
-SAMPLE_ID = re.compile(r"cps\d{4}_\d{2}b")
+SAMPLE_ID = re.compile(r"cps\d{4}_\d{2}[bs]")
 
 
 def candidate_samples(start_year: int, today: date | None = None) -> list[str]:
     """Every basic monthly CPS sample id from January of start_year through
     last month. IPUMS's sample list proved unreliable (it returned the same
     scattered few dozen months whatever page was asked for), so the ids are
-    built from the calendar instead; months IPUMS hasn't released yet are
-    dropped when an extract is submitted."""
+    built from the calendar instead. All start as "b"; when an extract is
+    submitted, ids IPUMS rejects are retried as "s", then dropped."""
     today = today or date.today()
     out, y, m = [], start_year, 1
     while (y, m) < (today.year, today.month):
@@ -104,9 +111,19 @@ def candidate_samples(start_year: int, today: date | None = None) -> list[str]:
     return out
 
 
+def supplement_id(sid: str) -> str | None:
+    """The "s" version of a "b" id, or None if there isn't a safe one.
+    Never for March: 03s is the ASEC, a different survey."""
+    if sid.endswith("b") and not sid.endswith("_03b"):
+        return sid[:-1] + "s"
+    return None
+
+
 def submit_dropping_unavailable(submit, samples: list[str]):
-    """Call submit(samples). If IPUMS rejects ids it doesn't have, drop them
-    and try again. Returns (result, samples actually used)."""
+    """Call submit(samples). If IPUMS rejects ids it doesn't have, swap each
+    for its "s" version, or drop it if that was rejected too, and try again.
+    Any other error is raised, so it shows up as a failed update.
+    Returns (result, samples actually used)."""
     samples = list(samples)
     for _ in range(12):
         try:
@@ -114,19 +131,41 @@ def submit_dropping_unavailable(submit, samples: list[str]):
         except Exception as e:
             named = set(SAMPLE_ID.findall(str(e))) & set(samples)
             if not named:
-                # The error names no sample. If it's only the newest month
-                # that's unreleased, dropping it fixes things; otherwise re-raise.
-                newest = samples[-1]
-                recent = (date.today() - date(int(newest[3:7]), int(newest[8:10]), 1)).days < 200
-                if len(samples) > 1 and recent:
-                    named = {newest}
-                else:
-                    raise
-            log.info("IPUMS doesn't have %s yet; skipping", ", ".join(sorted(named)))
-            samples = [s for s in samples if s not in named]
+                raise
+            swaps = {sid: supplement_id(sid) for sid in named}
+            gone = sorted(sid for sid, alt in swaps.items() if alt is None)
+            if gone:
+                log.info("IPUMS doesn't have %s; skipping", ", ".join(gone))
+            if len(gone) < len(named):
+                log.info("Retrying %d months under their supplement ids", len(named) - len(gone))
+            samples = [swaps.get(sid, sid) for sid in samples]
+            samples = [sid for sid in samples if sid]
             if not samples:
                 return None, []
     raise RuntimeError("IPUMS kept rejecting sample ids")
+
+
+def month_of(sid: str) -> str:
+    return f"{sid[3:7]}-{sid[8:10]}"
+
+
+def cached_months(cache: pd.DataFrame) -> set[str]:
+    return set(pd.to_datetime(cache["date"]).dt.strftime("%Y-%m")) if len(cache) else set()
+
+
+def coverage_warning(cache: pd.DataFrame, start_year: int, today: date | None = None) -> str | None:
+    """Plain-language warning if months that should be out by now are missing.
+    The newest month or two are normally just not released yet."""
+    today = today or date.today()
+    expected = [month_of(sid) for sid in candidate_samples(start_year, today)]
+    have = cached_months(cache)
+    missing = [m for m in expected if m not in have
+               and (today - date(int(m[:4]), int(m[5:]), 1)).days > OVERDUE_AFTER_DAYS]
+    if not missing:
+        return None
+    shown = ", ".join(missing[-3:])
+    which = f"latest missing: {shown}" if len(missing) > 3 else shown
+    return f"{len(missing)} of {len(expected)} survey months are missing ({which})"
 
 
 def update_cache(start_year: int) -> pd.DataFrame:
@@ -141,9 +180,9 @@ def update_cache(start_year: int) -> pd.DataFrame:
     from ipumspy import IpumsApiClient
     client = IpumsApiClient(key)
 
-    have = set(pd.to_datetime(cache["date"]).dt.strftime("%Y-%m")) if len(cache) else set()
+    have = cached_months(cache)
     wanted = [sid for sid in candidate_samples(start_year)
-              if f"{sid[3:7]}-{sid[8:10]}" not in have]
+              if month_of(sid) not in have]
     log.info("CPS cache has %d months; requesting %d more", len(have), len(wanted))
     if not wanted:
         log.info("CPS cache is up to date")
@@ -173,7 +212,8 @@ def basket_duration_ratio(cache: pd.DataFrame, codes: set[int], pool_months: int
 
 @fetcher("cps_unemployment_duration")
 def fetch_cps_duration(params: dict, signal: dict) -> pd.DataFrame:
-    cache = update_cache(int(params.get("start_year", 2015)))
+    start_year = int(params.get("start_year", 2015))
+    cache = update_cache(start_year)
     basket = load_occupations()["cps_occ2010"][params["basket"]]
     codes = {int(c) for c in basket}
 
@@ -181,4 +221,13 @@ def fetch_cps_duration(params: dict, signal: dict) -> pd.DataFrame:
     for c in codes - set(counts.index.astype(int)):
         log.warning("OCC2010 code %s has no responses: check the code", c)
 
-    return basket_duration_ratio(cache, codes, int(params.get("pool_months", 3)))
+    out = basket_duration_ratio(cache, codes, int(params.get("pool_months", 3)))
+    problems = [] if os.environ.get("IPUMS_API_KEY") else \
+        ["IPUMS_API_KEY is not set, so no new months were requested"]
+    gaps = coverage_warning(cache, start_year)
+    if gaps:
+        problems.append(gaps)
+    if problems:
+        out.attrs["warning"] = ". ".join(problems)   # run.py passes this to the dashboard
+        log.warning("CPS: %s", out.attrs["warning"])
+    return out

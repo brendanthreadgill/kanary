@@ -91,6 +91,7 @@
     const flags = [];
     if (s.fetch_error) flags.push(`<div class="flag err">Last update failed: ${esc(s.fetch_error)}${L ? " Showing the previous data." : ""}</div>`);
     if (s.awaiting) flags.push(`<div class="flag warn">Waiting for hand-entered data. ${esc(s.awaiting)}.</div>`);
+    if (s.fetch_warning) flags.push(`<div class="flag warn">${esc(s.fetch_warning)}.</div>`);
     if (s.stale) flags.push(`<div class="flag warn">No new data for longer than expected.</div>`);
     if (s.note && !s.awaiting) flags.push(`<div class="flag">${esc(s.note)}.</div>`);
 
