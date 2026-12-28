@@ -1,109 +1,109 @@
 {
   "india_it_headcount": {
-    "last_attempt": "2026-12-28T14:30:23Z",
+    "last_attempt": "2026-12-28T23:50:02Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-28T14:30:23Z",
+    "last_success": "2026-12-28T23:50:02Z",
     "rows": 12,
     "warning": null
   },
   "philippines_bpo_exports": {
-    "last_attempt": "2026-12-28T14:30:23Z",
+    "last_attempt": "2026-12-28T23:50:02Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-28T14:30:23Z",
+    "last_success": "2026-12-28T23:50:02Z",
     "rows": 12,
     "warning": null
   },
   "exposed_postings_ratio": {
-    "last_attempt": "2026-12-28T14:30:28Z",
+    "last_attempt": "2026-12-28T23:50:04Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-28T14:30:28Z",
+    "last_success": "2026-12-28T23:50:05Z",
     "rows": 357,
     "warning": null
   },
   "profit_payroll_divergence": {
-    "last_attempt": "2026-12-28T14:30:13Z",
+    "last_attempt": "2026-12-28T23:50:00Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-28T14:30:23Z",
+    "last_success": "2026-12-28T23:50:02Z",
     "rows": 315,
     "warning": null
   },
   "temp_help_employment": {
-    "last_attempt": "2026-12-28T14:30:23Z",
+    "last_attempt": "2026-12-28T23:50:02Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-28T14:30:27Z",
+    "last_success": "2026-12-28T23:50:03Z",
     "rows": 443,
     "warning": null
   },
   "pbs_hires_rate": {
-    "last_attempt": "2026-12-28T14:30:28Z",
+    "last_attempt": "2026-12-28T23:50:05Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-28T14:30:29Z",
+    "last_success": "2026-12-28T23:50:06Z",
     "rows": 311,
     "warning": null
   },
   "exposed_unemployment_duration": {
-    "last_attempt": "2026-12-28T14:30:33Z",
+    "last_attempt": "2026-12-28T23:50:06Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-28T14:30:33Z",
+    "last_success": "2026-12-28T23:50:07Z",
     "rows": 142,
     "warning": null
   },
   "withheld_income_tax": {
-    "last_attempt": "2026-12-28T14:30:33Z",
+    "last_attempt": "2026-12-28T23:50:07Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-28T14:31:27Z",
+    "last_success": "2026-12-28T23:51:09Z",
     "rows": 167,
     "warning": null
   },
   "mortgage_delinquency": {
-    "last_attempt": "2026-12-28T14:31:27Z",
+    "last_attempt": "2026-12-28T23:51:09Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-28T14:31:27Z",
+    "last_success": "2026-12-28T23:51:10Z",
     "rows": 143,
     "warning": null
   },
   "accenture_revenue_per_employee": {
-    "last_attempt": "2026-12-28T14:30:23Z",
+    "last_attempt": "2026-12-28T23:50:02Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-28T14:30:23Z",
+    "last_success": "2026-12-28T23:50:02Z",
     "rows": 15,
     "warning": null
   },
   "temp_help_drawdown": {
-    "last_attempt": "2026-12-28T14:30:27Z",
+    "last_attempt": "2026-12-28T23:50:03Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-28T14:30:28Z",
+    "last_success": "2026-12-28T23:50:04Z",
     "rows": 443,
     "warning": null
   },
   "recent_grad_unemployment_gap": {
-    "last_attempt": "2026-12-28T14:30:29Z",
+    "last_attempt": "2026-12-28T23:50:06Z",
     "ok": true,
     "error": null,
     "awaiting": null,
-    "last_success": "2026-12-28T14:30:33Z",
+    "last_success": "2026-12-28T23:50:06Z",
     "rows": 320,
     "warning": null
   }
